@@ -1,0 +1,53 @@
+# Pandazen Mini App
+
+Pandazen is a mobile-first Telegram Mini App served as plain static files from GitHub Pages. It uses the official Telegram Mini Apps SDK for the Web App session and Supabase Database + Edge Functions for all game state and actions. There is no application server or build step on GitHub Pages.
+
+## What is included
+
+- Static frontend: `index.html`, `styles.css`, and `app.js`.
+- Telegram Web Apps SDK integration. The frontend sends Telegram's signed `initData` to Supabase; the server verifies its HMAC using the bot token stored as a Supabase secret.
+- Supabase Edge Function `pandazen-api`, which verifies Telegram identity and calls the database action function with a server-only service-role key.
+- Supabase migration for player balances, energy, passive/offline earnings, upgrades, daily streaks, idempotent mission claims, referrals, and leaderboard data.
+
+The browser never creates or optimistically changes Bamboo balances. It only renders the complete state returned by the Supabase backend after an action.
+
+## Setup
+
+1. Create a Supabase project and install the Supabase CLI.
+2. Link this folder to the project, then apply the schema:
+
+   ```sh
+   supabase login
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase db push
+   ```
+
+3. Configure the Telegram bot token only as a Supabase Edge Function secret:
+
+   ```sh
+   supabase secrets set TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN
+   ```
+
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to deployed Supabase Edge Functions by Supabase. Never copy the service-role key or bot token into this repository.
+
+4. Deploy the Edge Function:
+
+   ```sh
+   supabase functions deploy pandazen-api
+   ```
+
+   `supabase/config.toml` disables Supabase JWT verification for this function because the function authenticates requests by verifying Telegram's signed `initData`. Do not remove that verification in `index.ts`.
+
+5. In `config.js`, set the Supabase project URL and **public anon key**. This key is intentionally public; RLS, function permissions, and Telegram `initData` verification protect game data and actions.
+6. Publish the repository root with GitHub Pages (Settings → Pages). No server-side GitHub Pages features or framework build are required.
+7. Set the published HTTPS URL as the Mini App URL for `@PandazenBot` using BotFather.
+
+For local visual work, the UI can be opened as a static site, but game requests require opening it inside Telegram so the SDK supplies signed `initData`.
+
+## Backend rules
+
+The Edge Function accepts `get_game_state`, `tap_bamboo`, `upgrade_game`, `claim_mission`, and `claim_daily_reward`. It verifies Telegram's `initData` (including its age) and derives the player ID from the signed Telegram user object; client-supplied identity and Bamboo values are ignored.
+
+All game state is stored in Supabase. The database function serializes each player's changes, checks energy and upgrade costs, caps offline passive earnings at three hours, and only allows each mission reward to be claimed once per day. Bamboo is an internal game score only: there are no tokens, withdrawals, or crypto functionality.
+
+Levels are `Baby Panda`, `Bamboo Eater`, `Kung Fu Panda`, `Panda Master`, and `Panda King`. Upgrade keys are `tap_power`, `max_energy`, `energy_regen`, and `passive_income`.

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090a14" />
+    <meta
+      name="description"
+      content="A cozy little bamboo-tapping adventure. Play Pandazen in Telegram."
+    />
+    <title>Pandazen — Bamboo Club</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Pandazen home" data-tab-link="home">
+          <span class="brand-mark" aria-hidden="true">🐼</span>
+          <span class="brand-name">panda<span>zen</span></span>
+          <span class="brand-pill">CLUB</span>
+        </a>
+        <div class="topbar-right">
+          <div class="streak-chip" title="Daily login streak">
+            <span aria-hidden="true">🔥</span>
+            <span id="streak-count">—</span>
+            <span class="streak-label">day streak</span>
+          </div>
+          <button class="profile-button" id="profile-button" type="button" aria-label="Player profile">
+            <span id="profile-initial">🐼</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <section class="connection-panel panel" id="connection-panel" aria-live="polite">
+          <div class="connection-icon" id="connection-icon">✧</div>
+          <div class="connection-copy">
+            <strong id="connection-title">Connecting to your grove…</strong>
+            <span id="connection-message">Your game data comes from the server.</span>
+          </div>
+          <button class="connection-action" id="retry-button" type="button" hidden>Try again</button>
+        </section>
+
+        <section class="view active" id="home-view" aria-labelledby="welcome-title">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow"><span class="status-dot"></span> YOUR LITTLE BAMBOO GROVE</p>
+              <h1 id="welcome-title">Hey, <span id="player-name">Panda friend</span> <span aria-hidden="true">✦</span></h1>
+              <p class="subheading">A little tap, a little zen. Your grove is waiting.</p>
+            </div>
+            <div class="level-pill"><span class="level-icon">✿</span><span id="player-level">Baby Panda</span></div>
+          </div>
+
+          <div class="home-grid">
+            <section class="bamboo-card panel" aria-label="Tap to earn bamboo">
+              <div class="card-orbit orbit-one"></div>
+              <div class="card-orbit orbit-two"></div>
+              <div class="bamboo-card-top">
+                <span class="soft-label">YOUR BAMBOO</span>
+                <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh game data" title="Refresh">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-1a7 7 0 0 0-12-4L4 12m16 0-3 5a7 7 0 0 1-12-1"/></svg>
+                </button>
+              </div>
+              <div class="balance-line">
+                <span class="bamboo-symbol" aria-hidden="true">✧</span>
+                <span class="balance-value" id="bamboo-balance">—</span>
+              </div>
+              <div class="panda-stage">
+                <div class="panda-halo"></div>
+                <div class="panda-spark spark-a">✦</div>
+                <div class="panda-spark spark-b">✧</div>
+                <div class="panda-spark spark-c">✦</div>
+                <button class="panda-button" id="tap-button" type="button" aria-label="Tap the panda to earn bamboo" disabled>
+                  <span class="panda-emoji" aria-hidden="true">🐼</span>
+                </button>
+                <span class="tap-hint">tap your panda</span>
+              </div>
+              <div class="energy-section">
+                <div class="energy-label-row">
+                  <span><span class="energy-bolt">ϟ</span> ENERGY</span>
+                  <span id="energy-count">— / —</span>
+                </div>
+                <div class="energy-track" role="progressbar" aria-label="Energy" aria-valuemin="0" aria-valuemax="100">
+                  <span class="energy-fill" id="energy-fill"></span>
+                </div>
+                <div class="energy-footer">
+                  <span>Refills over time</span>
+                  <span id="energy-rate">—</span>
+                </div>
+              </div>
+              <p class="tap-error" id="tap-error" role="status"></p>
+            </section>
+
+            <div class="side-stack">
+              <section class="daily-card panel" aria-labelledby="daily-title">
+                <div class="daily-icon" aria-hidden="true">🎁</div>
+                <div class="daily-copy">
+                  <p class="soft-label">A LITTLE SOMETHING</p>
+                  <h2 id="daily-title">Daily gift</h2>
+                  <p id="daily-description">Come back each day for a bamboo bonus.</p>
+                </div>
+                <button class="button button-purple" id="daily-button" type="button" disabled>
+                  <span id="daily-button-label">Claim gift</span><span aria-hidden="true">↗</span>
+                </button>
+              </section>
+
+              <section class="stats-card panel" aria-label="Your grove stats">
+                <div class="section-heading">
+                  <div>
+                    <p class="soft-label">GROWING TOGETHER</p>
+                    <h2>Your grove</h2>
+                  </div>
+                  <span class="heading-leaf" aria-hidden="true">✿</span>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-icon purple-icon">↗</span>
+                  <span class="stat-name">Tap power</span>
+                  <span class="stat-value" id="tap-power">— <small>/ tap</small></span>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-icon cyan-icon">ϟ</span>
+                  <span class="stat-name">Bamboo / hour</span>
+                  <span class="stat-value" id="passive-rate">—</span>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-icon pink-icon">⌁</span>
+                  <span class="stat-name">Offline stash</span>
+                  <span class="stat-value" id="offline-earnings">—</span>
+                </div>
+                <p class="offline-note" id="offline-note">Offline earnings are collected when you return.</p>
+              </section>
+
+              <section class="next-step-card panel">
+                <div class="next-step-art" aria-hidden="true">🎋</div>
+                <div class="next-step-copy">
+                  <p class="soft-label">ONE SMALL STEP</p>
+                  <h2>Make your panda stronger</h2>
+                  <p>Little upgrades make a big difference.</p>
+                </div>
+                <button class="round-arrow" type="button" data-tab-link="upgrade" aria-label="Go to upgrades">↗</button>
+              </section>
+            </div>
+          </div>
+
+          <section class="bottom-promo panel">
+            <div class="promo-copy">
+              <span class="promo-label"><span class="status-dot"></span> GOOD THINGS GROW HERE</span>
+              <h2>Take it one tap at a time.</h2>
+              <p>Bamboo is just for fun — keep your paws cozy and your grove growing.</p>
+            </div>
+            <div class="promo-bamboo" aria-hidden="true"><span>🎋</span><span>🎋</span><span>🎋</span></div>
+          </section>
+        </section>
+
+        <section class="view" id="missions-view" aria-labelledby="missions-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> TINY QUESTS, GOOD VIBES</p>
+            <h1 id="missions-title">Missions <span aria-hidden="true">✦</span></h1>
+            <p class="subheading">Little things to do, lovely bamboo to earn.</p>
+          </div>
+          <div class="mission-summary panel">
+            <div class="summary-mascot" aria-hidden="true">🐼</div>
+            <div><p class="soft-label">TODAY'S ADVENTURE</p><h2 id="mission-summary-text">Your next little win is waiting.</h2></div>
+            <div class="summary-progress"><span id="mission-count">— / —</span><div class="mini-progress"><span id="mission-progress"></span></div></div>
+          </div>
+          <div class="section-heading list-heading"><h2>Daily missions</h2><span class="soft-label">RESETS DAILY</span></div>
+          <div class="mission-list" id="mission-list"></div>
+        </section>
+
+        <section class="view" id="upgrade-view" aria-labelledby="upgrade-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> YOUR PANDA, LEVELING UP</p>
+            <h1 id="upgrade-title">The bamboo shop <span aria-hidden="true">✦</span></h1>
+            <p class="subheading">A few thoughtful upgrades go a long way.</p>
+          </div>
+          <div class="upgrade-hero panel">
+            <span class="upgrade-hero-bamboo" aria-hidden="true">🎋</span>
+            <p class="soft-label">A BETTER GROVE STARTS HERE</p>
+            <h2>Grow at your own pace.</h2>
+            <p>Spend your bamboo on cozy little improvements.</p>
+            <div class="shop-balance"><span>✧</span><span id="shop-balance">—</span><span class="soft-label">BAMBOO</span></div>
+          </div>
+          <div class="section-heading list-heading"><h2>Available upgrades</h2><span class="soft-label">4 WAYS TO GROW</span></div>
+          <div class="upgrade-list" id="upgrade-list"></div>
+        </section>
+
+        <section class="view" id="friends-view" aria-labelledby="friends-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> MORE PAWS, MORE FUN</p>
+            <h1>Bring your panda pals <span aria-hidden="true">✦</span></h1>
+            <p class="subheading">Invite a friend to the grove. Good things are better shared.</p>
+          </div>
+          <section class="invite-card panel">
+            <div class="invite-art" aria-hidden="true"><span class="invite-panda">🐼</span><span class="invite-heart">♡</span><span class="invite-bamboo">🎋</span></div>
+            <div class="invite-content">
+              <p class="soft-label">YOUR LITTLE INVITE</p>
+              <h2>Grow your grove together</h2>
+              <p>Share your invite link with a friend. When they join, you both get a little bamboo boost.</p>
+              <div class="invite-link-row"><span id="invite-link">Connect to see your invite link</span><button class="button button-purple" id="copy-invite" type="button" disabled>Copy link</button></div>
+              <p class="inline-feedback" id="invite-feedback" role="status"></p>
+            </div>
+          </section>
+          <div class="friend-stats">
+            <div class="friend-stat panel"><span class="friend-stat-icon">♡</span><span class="soft-label">PANDA PALS</span><strong id="friend-count">—</strong><small>friends in your grove</small></div>
+            <div class="friend-stat panel"><span class="friend-stat-icon cyan-text">✧</span><span class="soft-label">FRIEND BONUS</span><strong id="friend-bonus">—</strong><small>bamboo earned together</small></div>
+          </div>
+          <section class="panel friends-empty"><div aria-hidden="true">🐾</div><h2>Your grove is just getting started</h2><p>Invite a friend and they’ll show up here.</p></section>
+        </section>
+
+        <section class="view" id="leaderboard-view" aria-labelledby="leaderboard-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> THE PANDA PALS</p>
+            <h1>Grove leaderboard <span aria-hidden="true">✦</span></h1>
+            <p class="subheading">A little friendly inspiration from the grove.</p>
+          </div>
+          <div class="leaderboard-card panel">
+            <div class="leaderboard-head"><div><p class="soft-label">THIS SEASON</p><h2>Top pandas</h2></div><span class="season-pill"><span class="status-dot"></span> ALL TIME</span></div>
+            <div class="leaderboard-list" id="leaderboard-list"></div>
+            <div class="leaderboard-foot"><span>✿</span> Kind paws make the grove grow.</div>
+          </div>
+        </section>
+
+      </main>
+
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button class="nav-item active" type="button" data-tab="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
+        <button class="nav-item" type="button" data-tab="missions"><span class="nav-icon">✧</span><span>Missions</span><i class="nav-badge" id="mission-badge" hidden></i></button>
+        <button class="nav-item" type="button" data-tab="upgrade"><span class="nav-icon">↑</span><span>Upgrade</span></button>
+        <button class="nav-item" type="button" data-tab="friends"><span class="nav-icon">♡</span><span>Friends</span></button>
+        <button class="nav-item" type="button" data-tab="leaderboard"><span class="nav-icon">♧</span><span>Ranks</span></button>
+      </nav>
+    </div>
+  </body>
+</html>

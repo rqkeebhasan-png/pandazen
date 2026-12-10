@@ -1,0 +1,2 @@
+[functions.pandazen-api]
+verify_jwt = false
