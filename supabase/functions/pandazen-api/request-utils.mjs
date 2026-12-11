@@ -33,6 +33,9 @@ export async function parseActionRequest(request) {
   }
 
   const payload = rawPayload ?? {};
+  if (payload.include_social !== undefined && payload.include_social !== null && typeof payload.include_social !== "boolean") {
+    throw new RequestError("include_social must be a boolean.", 400);
+  }
   if (action === "tap_bamboo" && payload.tap_count !== undefined && payload.tap_count !== null) {
     if (!Number.isInteger(payload.tap_count) || payload.tap_count < 1 || payload.tap_count > 50) {
       throw new RequestError("Tap count must be a whole number between 1 and 50.", 400);

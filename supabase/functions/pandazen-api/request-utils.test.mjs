@@ -41,6 +41,20 @@ test("parseActionRequest validates batched tap_count bounds", async () => {
   }
 });
 
+test("parseActionRequest validates include_social boolean when provided", async () => {
+  const slim = await parseActionRequest(
+    makeJsonRequest(JSON.stringify({ action: "tap_bamboo", init_data: "abc", payload: { tap_count: 5, include_social: false } })),
+  );
+  assert.equal(slim.payload.include_social, false);
+
+  await assert.rejects(
+    parseActionRequest(
+      makeJsonRequest(JSON.stringify({ action: "tap_bamboo", init_data: "abc", payload: { include_social: "no" } })),
+    ),
+    (error) => error instanceof RequestError && error.status === 400 && /include_social/.test(error.message),
+  );
+});
+
 test("mapRpcError forwards domain validation errors (22023) as 400", () => {
   const mapped = mapRpcError({ code: "22023", message: "Not enough energy to tap" });
   assert.deepEqual(mapped, { status: 400, message: "Not enough energy to tap" });

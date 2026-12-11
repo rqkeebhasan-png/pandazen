@@ -18,6 +18,7 @@ const state = {
   tapInFlight: 0,
   tapTimer: null,
   backendChain: Promise.resolve(),
+  socialDirty: false,
   energySnapshot: null,
   renderKeys: {
     missions: null,
@@ -120,6 +121,9 @@ function setTab(tab) {
   });
   els.mainContent.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if ((tab === "leaderboard" || tab === "friends") && state.socialDirty && state.endpointUrl && !state.loading) {
+    void loadGame({ silent: true });
+  }
 }
 
 function enqueueBackend(task) {
@@ -301,8 +305,15 @@ function createFriendRow(friend) {
   return row;
 }
 
-function render(game) {
+function render(rawGame) {
   const els = dom();
+  const hasSocial = rawGame.friends != null && rawGame.leaderboard != null;
+  state.socialDirty = !hasSocial;
+  const game = {
+    ...rawGame,
+    friends: rawGame.friends ?? state.game?.friends ?? { count: 0, bamboo_earned: 0, list: [] },
+    leaderboard: rawGame.leaderboard ?? state.game?.leaderboard ?? [],
+  };
   state.game = game;
   const player = game.player;
   els.playerName.textContent = player.display_name;
@@ -381,7 +392,7 @@ function render(game) {
 }
 
 function validateGame(game) {
-  if (!game || !game.player || !game.offline_earnings || !game.friends) {
+  if (!game || !game.player || !game.offline_earnings) {
     throw new Error("The game server returned an incomplete game state.");
   }
 }
@@ -451,7 +462,7 @@ function flushTaps({ keepalive = false } = {}) {
   const requestPromise = enqueueBackend(async () => {
     let settled = false;
     try {
-      const data = await callBackend("tap_bamboo", { tap_count: batchCount }, { keepalive });
+      const data = await callBackend("tap_bamboo", { tap_count: batchCount, include_social: false }, { keepalive });
       state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
       settled = true;
       validateGame(data);
