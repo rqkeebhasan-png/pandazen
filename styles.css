@@ -72,12 +72,11 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
 .panda-halo { position: absolute; width: 230px; height: 205px; border-radius: 50%; background: radial-gradient(ellipse, rgba(144,112,227,.17), rgba(89,195,205,.035) 49%, transparent 72%); filter: blur(7px); }
 .panda-halo::before, .panda-halo::after { position: absolute; inset: 14px; content: ""; border: 1px solid rgba(177,145,255,.13); border-radius: 50%; transform: rotate(-18deg) scaleY(.5); }
 .panda-halo::after { inset: 29px -3px; border-color: rgba(98,214,224,.13); transform: rotate(30deg) scaleY(.55); }
-.panda-button { position: relative; z-index: 1; width: 181px; height: 181px; display: grid; place-items: center; border: 1px solid rgba(202,180,255,.23); border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(187,167,229,.13), rgba(47,44,72,.72) 67%, rgba(30,31,49,.92)); box-shadow: inset 0 0 35px rgba(184,163,255,.09), 0 10px 46px rgba(136,101,236,.17), 0 0 0 9px rgba(166,137,255,.035); cursor: pointer; transition: transform .12s ease, box-shadow .2s ease; }
+.panda-button { position: relative; z-index: 1; width: 181px; height: 181px; display: grid; place-items: center; border: 1px solid rgba(202,180,255,.23); border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(187,167,229,.13), rgba(47,44,72,.72) 67%, rgba(30,31,49,.92)); box-shadow: inset 0 0 35px rgba(184,163,255,.09), 0 10px 46px rgba(136,101,236,.17), 0 0 0 9px rgba(166,137,255,.035); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; will-change: transform; transition: transform .1s ease, box-shadow .2s ease; }
 .panda-button:not(:disabled):hover { transform: translateY(-3px) scale(1.025); box-shadow: inset 0 0 35px rgba(184,163,255,.13), 0 12px 55px rgba(136,101,236,.25), 0 0 0 9px rgba(166,137,255,.05); }
+.panda-button:not(:disabled):active { transform: scale(.93); }
 .panda-button:disabled { cursor: not-allowed; filter: saturate(.72); opacity: .75; }
 .panda-emoji { font-size: 93px; line-height: 1; filter: drop-shadow(0 10px 12px rgba(0,0,0,.3)); }
-.panda-button.tap-pop { animation: tap-pop .32s ease; }
-@keyframes tap-pop { 45% { transform: scale(.91); } }
 .panda-spark { position: absolute; z-index: 2; color: #d0b4ff; text-shadow: 0 0 14px #9f75ff; }
 .spark-a { top: 56px; left: 21%; font-size: 13px; }
 .spark-b { top: 93px; right: 17%; color: var(--cyan); font-size: 20px; }
@@ -137,7 +136,7 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
 .nav-item.active { background: rgba(153,119,244,.12); color: #c4afff; }
 .nav-item.active .nav-icon { text-shadow: 0 0 12px rgba(173,137,255,.48); }
 .nav-badge { position: absolute; top: 5px; right: calc(50% - 17px); width: 6px; height: 6px; border: 1px solid #11121e; border-radius: 50%; background: #ff9aab; }
-.connection-panel { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 16px; padding: 9px 13px; border-color: rgba(167,139,250,.15); background: rgba(18,18,31,.94); }
+.connection-panel { position: fixed; z-index: 20; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(560px, calc(100% - 28px)); min-height: 48px; margin: 0; padding: 9px 13px; border-color: rgba(167,139,250,.22); background: rgba(18,18,31,.94); box-shadow: 0 14px 40px rgba(0,0,0,.45); backdrop-filter: blur(16px); }
 .connection-panel[hidden] { display: none; }
 .connection-icon { width: 25px; height: 25px; flex: 0 0 25px; display: grid; place-items: center; border-radius: 8px; background: rgba(154,123,238,.12); color: #c4afff; font-size: 13px; }
 .connection-copy { display: grid; gap: 2px; }

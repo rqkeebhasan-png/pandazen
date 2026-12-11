@@ -6,7 +6,23 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
+
+let cachedUrl = "";
+let cachedKey = "";
+let cachedClient: ReturnType<typeof createClient> | null = null;
+
+function getSupabaseClient(supabaseUrl: string, serviceRoleKey: string) {
+  if (!cachedClient || cachedUrl !== supabaseUrl || cachedKey !== serviceRoleKey) {
+    cachedClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    cachedUrl = supabaseUrl;
+    cachedKey = serviceRoleKey;
+  }
+  return cachedClient;
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -39,9 +55,7 @@ Deno.serve(async (request: Request) => {
       ? rawStartParam
       : null;
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const supabase = getSupabaseClient(supabaseUrl, serviceRoleKey);
     const { data, error } = await supabase.rpc("pandazen_action", {
       p_telegram_id: user.id,
       p_first_name: typeof user.first_name === "string" ? user.first_name : "Panda friend",

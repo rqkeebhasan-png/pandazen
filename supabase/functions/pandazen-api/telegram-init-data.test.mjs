@@ -66,3 +66,21 @@ test("rejects init data without Telegram's hash", async () => {
     (error) => error instanceof RequestError && /could not verify/.test(error.message),
   );
 });
+
+test("cached WebAppData key validates repeated calls and isolates different bot tokens", async () => {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const initData = createSignedInitData({
+    auth_date: String(nowSeconds),
+    user: JSON.stringify({ id: 987654321, first_name: "Zen" }),
+  });
+
+  const first = await verifyTelegramInitData(initData, botToken, nowSeconds);
+  const second = await verifyTelegramInitData(initData, botToken, nowSeconds);
+  assert.equal(first.user.id, 987654321);
+  assert.equal(second.user.id, 987654321);
+
+  await assert.rejects(
+    verifyTelegramInitData(initData, "different-bot-token", nowSeconds),
+    (error) => error instanceof RequestError && /could not verify/.test(error.message),
+  );
+});

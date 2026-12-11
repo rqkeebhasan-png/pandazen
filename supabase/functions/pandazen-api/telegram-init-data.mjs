@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
 const maxAuthAgeSeconds = 24 * 60 * 60;
+const dataCheckKeyCache = new Map();
 
 export class RequestError extends Error {
   constructor(message, status = 400) {
@@ -17,6 +18,30 @@ async function hmac(keyBytes, value) {
     ["sign"],
   );
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+}
+
+async function getDataCheckKey(botToken) {
+  let keyPromise = dataCheckKeyCache.get(botToken);
+  if (!keyPromise) {
+    keyPromise = (async () => {
+      const secretBytes = await hmac(encoder.encode("WebAppData"), botToken);
+      return crypto.subtle.importKey(
+        "raw",
+        secretBytes,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+    })();
+    if (dataCheckKeyCache.size >= 16) dataCheckKeyCache.clear();
+    dataCheckKeyCache.set(botToken, keyPromise);
+  }
+  try {
+    return await keyPromise;
+  } catch (error) {
+    dataCheckKeyCache.delete(botToken);
+    throw error;
+  }
 }
 
 function toHex(bytes) {
@@ -48,8 +73,10 @@ export async function verifyTelegramInitData(initData, botToken, nowSeconds = Ma
     .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secretKey = await hmac(encoder.encode("WebAppData"), botToken);
-  const expectedHash = toHex(await hmac(secretKey, dataCheckString));
+  const dataCheckKey = await getDataCheckKey(botToken);
+  const expectedHash = toHex(
+    new Uint8Array(await crypto.subtle.sign("HMAC", dataCheckKey, encoder.encode(dataCheckString))),
+  );
   if (!constantTimeEqual(expectedHash, suppliedHash.toLowerCase())) {
     throw new RequestError("Telegram could not verify this Mini App session.");
   }
