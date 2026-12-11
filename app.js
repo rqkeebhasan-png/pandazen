@@ -17,6 +17,7 @@ const state = {
   tapQueue: 0,
   tapInFlight: 0,
   tapTimer: null,
+  tapAnimation: null,
   backendChain: Promise.resolve(),
   socialDirty: false,
   energySnapshot: null,
@@ -522,22 +523,24 @@ function buyUpgrade(upgradeKey, button) {
 }
 
 function tapPanda() {
-  const button = $("#tap-button");
+  const els = dom();
+  const button = els.tapButton;
   if (!state.game || button.disabled) return;
   if (getAvailableEnergy() < state.game.player.tap_power) {
     updateEnergyUI();
     return;
   }
 
-  $("#tap-error").textContent = "";
+  els.tapError.textContent = "";
   if (!reducedMotionQuery?.matches && typeof button.animate === "function") {
-    button.animate(
+    if (state.tapAnimation) state.tapAnimation.cancel();
+    state.tapAnimation = button.animate(
       [
         { transform: "scale(1)" },
-        { transform: "scale(0.91)", offset: 0.42 },
+        { transform: "scale(0.91)", offset: 0.4 },
         { transform: "scale(1)" },
       ],
-      { duration: 190, easing: "ease-out" },
+      { duration: 165, easing: "ease-out" },
     );
   }
   try {
