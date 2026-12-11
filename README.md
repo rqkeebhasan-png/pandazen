@@ -48,6 +48,12 @@ For local visual work, the UI can be opened as a static site, but game requests 
 
 The Edge Function accepts `get_game_state`, `tap_bamboo`, `upgrade_game`, `claim_mission`, and `claim_daily_reward`. It verifies Telegram's `initData` (including its age) and derives the player ID from the signed Telegram user object; client-supplied identity and Bamboo values are ignored.
 
+For Telegram's bot-token HMAC validation, the Edge Function excludes `hash` from the data-check string and retains other fields, including `signature`, when present. `signature` is excluded only for Telegram's separate third-party Ed25519 validation scheme. Run the focused validator tests with:
+
+```sh
+node --test supabase/functions/pandazen-api/telegram-init-data.test.mjs
+```
+
 All game state is stored in Supabase. The database function serializes each player's changes, checks energy and upgrade costs, caps offline passive earnings at three hours, and only allows each mission reward to be claimed once per day. Bamboo is an internal game score only: there are no tokens, withdrawals, or crypto functionality.
 
 Levels are `Baby Panda`, `Bamboo Eater`, `Kung Fu Panda`, `Panda Master`, and `Panda King`. Upgrade keys are `tap_power`, `max_energy`, `energy_regen`, and `passive_income`.
