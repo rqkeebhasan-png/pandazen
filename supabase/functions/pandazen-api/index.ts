@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { mapRpcError, parseActionRequest } from "./request-utils.mjs";
 import { RequestError, verifyTelegramInitData } from "./telegram-init-data.mjs";
 
 const corsHeaders = {
@@ -6,6 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -22,9 +24,7 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    const body = await request.json();
-    const action = body?.action;
-    if (typeof action !== "string") throw new RequestError("A game action is required.");
+    const { action, initData, payload } = await parseActionRequest(request);
 
     const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -34,13 +34,10 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "Pandazen’s secure backend is not configured yet." }, 500);
     }
 
-    const { user, startParam: rawStartParam } = await verifyTelegramInitData(body.init_data, botToken);
+    const { user, startParam: rawStartParam } = await verifyTelegramInitData(initData, botToken);
     const startParam = rawStartParam && /^[a-zA-Z0-9_-]{1,128}$/.test(rawStartParam)
       ? rawStartParam
       : null;
-    const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
-      ? body.payload
-      : {};
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -56,8 +53,9 @@ Deno.serve(async (request: Request) => {
     });
 
     if (error) {
-      console.error("Pandazen database action failed:", error.message);
-      return jsonResponse({ error: error.message }, 400);
+      const mapped = mapRpcError(error);
+      console.error("Pandazen database action failed:", error);
+      return jsonResponse({ error: mapped.message }, mapped.status);
     }
     return jsonResponse(data);
   } catch (error) {

@@ -207,6 +207,19 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
 .friend-stat small { grid-column: 2; margin-top: -5px; color: var(--muted); font-size: 9px; }
 .cyan-text { color: var(--cyan); }
 .friends-empty { display: grid; justify-items: center; margin-top: 14px; padding: 23px; text-align: center; }
+.friends-empty[hidden] { display: none; }
+.friends-list-card { margin-top: 14px; padding: 18px 20px 8px; }
+.friends-list-card[hidden] { display: none; }
+.friends-list-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.friends-list-head .soft-label { margin-bottom: 4px; font-size: 8px; }
+.friends-list-head h2 { margin: 0; font-size: 15px; }
+.friend-row { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 11px; min-height: 60px; border-bottom: 1px solid rgba(255,255,255,.045); }
+.friend-row:last-child { border-bottom: 0; }
+.friend-avatar { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.08); border-radius: 11px; background: rgba(255,255,255,.045); font-size: 19px; }
+.friend-identity { display: grid; gap: 2px; min-width: 0; }
+.friend-identity strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.friend-identity small { color: var(--muted); font-size: 9px; }
+.friend-reward { color: #7ddbd6; font-family: "Space Grotesk",sans-serif; font-size: 11px; font-weight: 600; }
 .friends-empty > div { margin-bottom: 6px; color: #a696d5; font-size: 22px; }
 .friends-empty h2 { margin: 0 0 5px; font-size: 13px; }
 .friends-empty p { margin: 0; color: var(--muted); font-size: 10px; }
@@ -262,6 +275,7 @@ h1, h2, h3 { font-family: "Space Grotesk", sans-serif; }
   .invite-link-row { gap: 5px; padding-left: 8px; }
   .invite-link-row .button { padding: 0 8px; }
   .leaderboard-card { padding: 16px 14px 10px; }
+  .friends-list-card { padding: 15px 14px 6px; }
 }
 @media (max-width: 390px) {
   .app-shell { width: calc(100% - 24px); }

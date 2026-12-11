@@ -57,7 +57,7 @@
               <h1 id="welcome-title">Hey, <span id="player-name">Panda friend</span> <span aria-hidden="true">✦</span></h1>
               <p class="subheading">A little tap, a little zen. Your grove is waiting.</p>
             </div>
-            <div class="level-pill"><span class="level-icon">✿</span><span id="player-level">Baby Panda</span></div>
+            <div class="level-pill"><span class="level-icon" aria-hidden="true">✿</span><span id="player-level">Baby Panda</span></div>
           </div>
 
           <div class="home-grid">
@@ -76,9 +76,9 @@
               </div>
               <div class="panda-stage">
                 <div class="panda-halo"></div>
-                <div class="panda-spark spark-a">✦</div>
-                <div class="panda-spark spark-b">✧</div>
-                <div class="panda-spark spark-c">✦</div>
+                <div class="panda-spark spark-a" aria-hidden="true">✦</div>
+                <div class="panda-spark spark-b" aria-hidden="true">✧</div>
+                <div class="panda-spark spark-c" aria-hidden="true">✦</div>
                 <button class="panda-button" id="tap-button" type="button" aria-label="Tap the panda to earn bamboo" disabled>
                   <span class="panda-emoji" aria-hidden="true">🐼</span>
                 </button>
@@ -86,7 +86,7 @@
               </div>
               <div class="energy-section">
                 <div class="energy-label-row">
-                  <span><span class="energy-bolt">ϟ</span> ENERGY</span>
+                  <span><span class="energy-bolt" aria-hidden="true">ϟ</span> ENERGY</span>
                   <span id="energy-count">— / —</span>
                 </div>
                 <div class="energy-track" role="progressbar" aria-label="Energy" aria-valuemin="0" aria-valuemax="100">
@@ -122,17 +122,17 @@
                   <span class="heading-leaf" aria-hidden="true">✿</span>
                 </div>
                 <div class="stat-row">
-                  <span class="stat-icon purple-icon">↗</span>
+                  <span class="stat-icon purple-icon" aria-hidden="true">↗</span>
                   <span class="stat-name">Tap power</span>
-                  <span class="stat-value" id="tap-power">— <small>/ tap</small></span>
+                  <span class="stat-value" id="tap-power"><span id="tap-power-value">—</span> <small>/ tap</small></span>
                 </div>
                 <div class="stat-row">
-                  <span class="stat-icon cyan-icon">ϟ</span>
+                  <span class="stat-icon cyan-icon" aria-hidden="true">ϟ</span>
                   <span class="stat-name">Bamboo / hour</span>
                   <span class="stat-value" id="passive-rate">—</span>
                 </div>
                 <div class="stat-row">
-                  <span class="stat-icon pink-icon">⌁</span>
+                  <span class="stat-icon pink-icon" aria-hidden="true">⌁</span>
                   <span class="stat-name">Offline stash</span>
                   <span class="stat-value" id="offline-earnings">—</span>
                 </div>
@@ -196,7 +196,7 @@
         <section class="view" id="friends-view" aria-labelledby="friends-title">
           <div class="page-heading">
             <p class="eyebrow"><span class="status-dot"></span> MORE PAWS, MORE FUN</p>
-            <h1>Bring your panda pals <span aria-hidden="true">✦</span></h1>
+            <h1 id="friends-title">Bring your panda pals <span aria-hidden="true">✦</span></h1>
             <p class="subheading">Invite a friend to the grove. Good things are better shared.</p>
           </div>
           <section class="invite-card panel">
@@ -210,16 +210,26 @@
             </div>
           </section>
           <div class="friend-stats">
-            <div class="friend-stat panel"><span class="friend-stat-icon">♡</span><span class="soft-label">PANDA PALS</span><strong id="friend-count">—</strong><small>friends in your grove</small></div>
-            <div class="friend-stat panel"><span class="friend-stat-icon cyan-text">✧</span><span class="soft-label">FRIEND BONUS</span><strong id="friend-bonus">—</strong><small>bamboo earned together</small></div>
+            <div class="friend-stat panel"><span class="friend-stat-icon" aria-hidden="true">♡</span><span class="soft-label">PANDA PALS</span><strong id="friend-count">—</strong><small>friends in your grove</small></div>
+            <div class="friend-stat panel"><span class="friend-stat-icon cyan-text" aria-hidden="true">✧</span><span class="soft-label">FRIEND BONUS</span><strong id="friend-bonus">—</strong><small>bamboo earned together</small></div>
           </div>
-          <section class="panel friends-empty"><div aria-hidden="true">🐾</div><h2>Your grove is just getting started</h2><p>Invite a friend and they’ll show up here.</p></section>
+          <section class="panel friends-list-card" id="friends-list-card" hidden>
+            <div class="friends-list-head">
+              <div>
+                <p class="soft-label">YOUR GROVE</p>
+                <h2>Invited panda pals</h2>
+              </div>
+              <span class="soft-label">RECENT</span>
+            </div>
+            <div class="friends-list" id="friends-list"></div>
+          </section>
+          <section class="panel friends-empty" id="friends-empty"><div aria-hidden="true">🐾</div><h2>Your grove is just getting started</h2><p>Invite a friend and they’ll show up here.</p></section>
         </section>
 
         <section class="view" id="leaderboard-view" aria-labelledby="leaderboard-title">
           <div class="page-heading">
             <p class="eyebrow"><span class="status-dot"></span> THE PANDA PALS</p>
-            <h1>Grove leaderboard <span aria-hidden="true">✦</span></h1>
+            <h1 id="leaderboard-title">Grove leaderboard <span aria-hidden="true">✦</span></h1>
             <p class="subheading">A little friendly inspiration from the grove.</p>
           </div>
           <div class="leaderboard-card panel">
@@ -232,11 +242,11 @@
       </main>
 
       <nav class="bottom-nav" aria-label="Main navigation">
-        <button class="nav-item active" type="button" data-tab="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
-        <button class="nav-item" type="button" data-tab="missions"><span class="nav-icon">✧</span><span>Missions</span><i class="nav-badge" id="mission-badge" hidden></i></button>
-        <button class="nav-item" type="button" data-tab="upgrade"><span class="nav-icon">↑</span><span>Upgrade</span></button>
-        <button class="nav-item" type="button" data-tab="friends"><span class="nav-icon">♡</span><span>Friends</span></button>
-        <button class="nav-item" type="button" data-tab="leaderboard"><span class="nav-icon">♧</span><span>Ranks</span></button>
+        <button class="nav-item active" type="button" data-tab="home" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>Home</span></button>
+        <button class="nav-item" type="button" data-tab="missions"><span class="nav-icon" aria-hidden="true">✧</span><span>Missions</span><i class="nav-badge" id="mission-badge" hidden></i></button>
+        <button class="nav-item" type="button" data-tab="upgrade"><span class="nav-icon" aria-hidden="true">↑</span><span>Upgrade</span></button>
+        <button class="nav-item" type="button" data-tab="friends"><span class="nav-icon" aria-hidden="true">♡</span><span>Friends</span></button>
+        <button class="nav-item" type="button" data-tab="leaderboard"><span class="nav-icon" aria-hidden="true">♧</span><span>Ranks</span></button>
       </nav>
     </div>
   </body>

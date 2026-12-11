@@ -1,0 +1,16 @@
+# Supabase CLI local/temp state
+supabase/.temp/
+.supabase/
+
+# Environment & secrets
+.env
+.env.*
+*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+
+# Dependencies & logs
+node_modules/
+npm-debug.log*

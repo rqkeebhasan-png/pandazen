@@ -51,7 +51,7 @@ The Edge Function accepts `get_game_state`, `tap_bamboo`, `upgrade_game`, `claim
 For Telegram's bot-token HMAC validation, the Edge Function excludes `hash` from the data-check string and retains other fields, including `signature`, when present. `signature` is excluded only for Telegram's separate third-party Ed25519 validation scheme. Run the focused validator tests with:
 
 ```sh
-node --test supabase/functions/pandazen-api/telegram-init-data.test.mjs
+node --test "supabase/functions/pandazen-api/*.test.mjs"
 ```
 
 All game state is stored in Supabase. The database function serializes each player's changes, checks energy and upgrade costs, caps offline passive earnings at three hours, and only allows each mission reward to be claimed once per day. Bamboo is an internal game score only: there are no tokens, withdrawals, or crypto functionality.

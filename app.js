@@ -1,10 +1,21 @@
 const config = window.PANDAZEN_CONFIG || {};
+const TAP_BATCH_DELAY_MS = 250;
+const TAP_BATCH_FLUSH_SIZE = 20;
+const MAX_TAP_BATCH_SIZE = 50;
+const AUTO_SYNC_INTERVAL_MS = 15_000;
+
 const state = {
   client: null,
   game: null,
   loading: false,
   activeTab: "home",
   pendingActions: new Set(),
+  lastSyncAt: 0,
+  sessionOffline: null,
+  tapQueue: 0,
+  tapInFlight: 0,
+  tapTimer: null,
+  backendChain: Promise.resolve(),
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -49,6 +60,54 @@ function setTab(tab) {
   });
   $("#main-content").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function enqueueBackend(task) {
+  const run = state.backendChain.then(task, task);
+  state.backendChain = run.catch(() => {});
+  return run;
+}
+
+function getAvailableEnergy() {
+  const player = state.game?.player;
+  if (!player) return 0;
+  const elapsedMinutes = state.lastSyncAt > 0 ? Math.max(0, (Date.now() - state.lastSyncAt) / 60_000) : 0;
+  const regenerated = Math.min(
+    player.max_energy,
+    Math.floor(player.energy + elapsedMinutes * player.energy_regen_per_minute),
+  );
+  const reserved = (state.tapQueue + state.tapInFlight) * player.tap_power;
+  return Math.max(0, regenerated - reserved);
+}
+
+function updateEnergyUI() {
+  const player = state.game?.player;
+  if (!player) {
+    $("#tap-button").disabled = true;
+    return;
+  }
+  const availableEnergy = getAvailableEnergy();
+  $("#energy-count").textContent = `${formatNumber(availableEnergy)} / ${formatNumber(player.max_energy)}`;
+  const energyPercent = player.max_energy > 0
+    ? Math.max(0, Math.min(100, (availableEnergy / player.max_energy) * 100))
+    : 0;
+  $("#energy-fill").style.width = `${energyPercent}%`;
+  $(".energy-track").setAttribute("aria-valuenow", String(Math.round(energyPercent)));
+  $("#tap-button").disabled = availableEnergy < player.tap_power;
+}
+
+function applyOfflineSnapshot(data, isFullLoad) {
+  if (isFullLoad) {
+    state.sessionOffline = { ...data.offline_earnings };
+    return;
+  }
+  if (Number(data.offline_earnings?.amount) > 0) {
+    const prev = state.sessionOffline || { amount: 0, hours: 0 };
+    state.sessionOffline = {
+      amount: Number(prev.amount || 0) + Number(data.offline_earnings.amount || 0),
+      hours: Math.max(Number(prev.hours || 0), Number(data.offline_earnings.hours || 0)),
+    };
+  }
 }
 
 function createMissionCard(mission) {
@@ -148,6 +207,27 @@ function createLeaderboardRow(player, index) {
   return row;
 }
 
+function createFriendRow(friend) {
+  const row = document.createElement("div");
+  row.className = "friend-row";
+  const avatar = document.createElement("span");
+  avatar.className = "friend-avatar";
+  avatar.textContent = "🐼";
+  avatar.setAttribute("aria-hidden", "true");
+  const identity = document.createElement("span");
+  identity.className = "friend-identity";
+  const name = document.createElement("strong");
+  name.textContent = friend.name || "Panda friend";
+  const level = document.createElement("small");
+  level.textContent = friend.level || "Baby Panda";
+  identity.append(name, level);
+  const reward = document.createElement("strong");
+  reward.className = "friend-reward";
+  reward.textContent = `+${formatNumber(friend.reward)} ✧`;
+  row.append(avatar, identity, reward);
+  return row;
+}
+
 function render(game) {
   state.game = game;
   const player = game.player;
@@ -157,23 +237,22 @@ function render(game) {
   $("#profile-initial").textContent = player.avatar_emoji || "🐼";
   $("#bamboo-balance").textContent = formatNumber(player.bamboo);
   $("#shop-balance").textContent = formatNumber(player.bamboo);
-  $("#energy-count").textContent = `${formatNumber(player.energy)} / ${formatNumber(player.max_energy)}`;
   $("#energy-rate").textContent = `+${formatNumber(player.energy_regen_per_minute)} / min`;
-  const energyPercent = player.max_energy > 0 ? Math.max(0, Math.min(100, (player.energy / player.max_energy) * 100)) : 0;
-  $("#energy-fill").style.width = `${energyPercent}%`;
-  $(".energy-track").setAttribute("aria-valuenow", String(Math.round(energyPercent)));
-  $("#tap-power").innerHTML = `${formatNumber(player.tap_power)} <small>/ tap</small>`;
+  updateEnergyUI();
+  $("#tap-power-value").textContent = formatNumber(player.tap_power);
   $("#passive-rate").textContent = `${formatNumber(player.passive_income_per_hour)} ✧`;
-  $("#offline-earnings").textContent = `+${formatNumber(game.offline_earnings.amount)} ✧`;
-  $("#offline-note").textContent = game.offline_earnings.hours > 0
-    ? `While you were away · ${Number(game.offline_earnings.hours).toFixed(1)}h (max 3h)`
+
+  const offline = state.sessionOffline || game.offline_earnings;
+  $("#offline-earnings").textContent = `+${formatNumber(offline.amount)} ✧`;
+  $("#offline-note").textContent = Number(offline.hours) > 0
+    ? `While you were away · ${Number(offline.hours).toFixed(1)}h (max 3h)`
     : "Offline earnings are collected when you return · max 3h.";
+
   $("#daily-description").textContent = player.daily_reward.available
     ? `Your ${formatNumber(player.daily_reward.streak_day)}-day streak has a little bonus waiting.`
     : "Come back each day for a bamboo bonus.";
   $("#daily-button-label").textContent = player.daily_reward.available ? `Claim ${formatNumber(player.daily_reward.amount)} ✧` : "Come back tomorrow";
   $("#daily-button").disabled = !player.daily_reward.available || state.pendingActions.has("daily");
-  $("#tap-button").disabled = player.energy < player.tap_power || state.pendingActions.has("tap");
 
   const missions = game.missions || [];
   if (missions.length) $("#mission-list").replaceChildren(...missions.map(createMissionCard));
@@ -190,10 +269,21 @@ function render(game) {
   const upgrades = game.upgrades || [];
   if (upgrades.length) $("#upgrade-list").replaceChildren(...upgrades.map(createUpgradeCard));
   else showEmptyState($("#upgrade-list"), "No upgrades are available right now.");
+
   $("#invite-link").textContent = player.referral_link || "Your invite link will appear here.";
   $("#copy-invite").disabled = !player.referral_link;
-  $("#friend-count").textContent = formatNumber(game.friends.count);
+  const friendCount = Number(game.friends.count) || 0;
+  const friendsList = Array.isArray(game.friends.list) ? game.friends.list : [];
+  $("#friend-count").textContent = formatNumber(friendCount);
   $("#friend-bonus").textContent = `${formatNumber(game.friends.bamboo_earned)} ✧`;
+  $("#friends-list-card").hidden = friendsList.length === 0;
+  $("#friends-empty").hidden = friendCount > 0 || friendsList.length > 0;
+  if (friendsList.length) {
+    $("#friends-list").replaceChildren(...friendsList.map(createFriendRow));
+  } else {
+    $("#friends-list").replaceChildren();
+  }
+
   const leaderboard = game.leaderboard || [];
   if (leaderboard.length) $("#leaderboard-list").replaceChildren(...leaderboard.map(createLeaderboardRow));
   else showEmptyState($("#leaderboard-list"), "The grove leaderboard is waiting for its first pandas.");
@@ -228,21 +318,66 @@ async function callBackend(action, payload = {}) {
   return data;
 }
 
-async function loadGame() {
+async function loadGame({ silent = false } = {}) {
   if (!state.client || state.loading) return;
   state.loading = true;
-  showConnection("Checking in with your grove…", "Loading your latest game data.", "loading");
+  if (!silent) {
+    showConnection("Checking in with your grove…", "Loading your latest game data.", "loading");
+  }
   try {
-    const data = await callBackend("get_game_state");
+    await flushTaps();
+    const data = await enqueueBackend(() => callBackend("get_game_state"));
     validateGame(data);
+    state.lastSyncAt = Date.now();
+    applyOfflineSnapshot(data, true);
     render(data);
     showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
   } catch (error) {
     console.error("Could not load Pandazen game state:", error);
-    showConnection("Couldn’t load your grove", error.message || "Please check your connection and try again.", "error");
+    if (!silent || !state.game) {
+      showConnection("Couldn’t load your grove", error.message || "Please check your connection and try again.", "error");
+    }
   } finally {
     state.loading = false;
   }
+}
+
+function flushTaps() {
+  if (state.tapTimer) {
+    clearTimeout(state.tapTimer);
+    state.tapTimer = null;
+  }
+  if (!state.client || state.tapQueue <= 0) return Promise.resolve();
+
+  const batchCount = Math.min(MAX_TAP_BATCH_SIZE, state.tapQueue);
+  state.tapQueue -= batchCount;
+  state.tapInFlight += batchCount;
+
+  const requestPromise = enqueueBackend(async () => {
+    let settled = false;
+    try {
+      const data = await callBackend("tap_bamboo", { tap_count: batchCount });
+      state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
+      settled = true;
+      validateGame(data);
+      state.lastSyncAt = Date.now();
+      applyOfflineSnapshot(data, false);
+      render(data);
+      showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
+    } catch (error) {
+      console.error("Pandazen action failed (tap_bamboo):", error);
+      showConnection("That didn’t go through", error.message || "Your game data was not changed. Please try again.", "error");
+      $("#tap-error").textContent = "Tap didn’t register — your bamboo is safe. Try again.";
+    } finally {
+      if (!settled) state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
+      if (state.game) updateEnergyUI();
+    }
+  });
+
+  if (state.tapQueue > 0) {
+    return Promise.all([requestPromise, flushTaps()]);
+  }
+  return requestPromise;
 }
 
 async function runAction(actionKey, rpcName, args, button, onSuccess) {
@@ -250,15 +385,17 @@ async function runAction(actionKey, rpcName, args, button, onSuccess) {
   state.pendingActions.add(actionKey);
   if (button) setBusy(button, true);
   try {
-    const data = await callBackend(rpcName, args);
+    await flushTaps();
+    const data = await enqueueBackend(() => callBackend(rpcName, args));
     validateGame(data);
+    state.lastSyncAt = Date.now();
+    applyOfflineSnapshot(data, false);
     render(data);
     if (onSuccess) onSuccess(data);
     showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
   } catch (error) {
     console.error(`Pandazen action failed (${rpcName}):`, error);
     showConnection("That didn’t go through", error.message || "Your game data was not changed. Please try again.", "error");
-    $("#tap-error").textContent = rpcName === "tap_bamboo" ? "Tap didn’t register — your bamboo is safe. Try again." : "";
   } finally {
     state.pendingActions.delete(actionKey);
     if (button) setBusy(button, false);
@@ -277,11 +414,36 @@ function buyUpgrade(upgradeKey, button) {
 function tapPanda() {
   const button = $("#tap-button");
   if (!state.game || button.disabled) return;
+  if (getAvailableEnergy() < state.game.player.tap_power) {
+    updateEnergyUI();
+    return;
+  }
+
   $("#tap-error").textContent = "";
   button.classList.remove("tap-pop");
   void button.offsetWidth;
   button.classList.add("tap-pop");
-  runAction("tap", "tap_bamboo", {}, null);
+  try {
+    window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
+  } catch {
+    // Haptic feedback is optional outside Telegram mobile clients.
+  }
+
+  state.tapQueue += 1;
+  updateEnergyUI();
+
+  const shouldFlushImmediately =
+    state.tapQueue >= TAP_BATCH_FLUSH_SIZE
+    || getAvailableEnergy() < state.game.player.tap_power;
+
+  if (shouldFlushImmediately) {
+    void flushTaps();
+  } else if (!state.tapTimer) {
+    state.tapTimer = setTimeout(() => {
+      state.tapTimer = null;
+      void flushTaps();
+    }, TAP_BATCH_DELAY_MS);
+  }
 }
 
 function claimDaily() {
@@ -318,9 +480,30 @@ async function initialize() {
   $("#tap-button").addEventListener("click", tapPanda);
   $("#daily-button").addEventListener("click", claimDaily);
   $("#copy-invite").addEventListener("click", copyInvite);
-  $("#refresh-button").addEventListener("click", loadGame);
-  $("#retry-button").addEventListener("click", loadGame);
+  $("#refresh-button").addEventListener("click", () => loadGame());
+  $("#retry-button").addEventListener("click", () => loadGame());
   $("#profile-button").addEventListener("click", () => setTab("home"));
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      void flushTaps();
+    } else if (
+      document.visibilityState === "visible"
+      && state.client
+      && state.game
+      && !state.loading
+      && Date.now() - state.lastSyncAt > AUTO_SYNC_INTERVAL_MS
+    ) {
+      void loadGame({ silent: true });
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    void flushTaps();
+  });
+
+  setInterval(() => {
+    if (state.game) updateEnergyUI();
+  }, 1000);
 
   if (!config.supabaseUrl || !config.supabaseAnonKey) {
     showEmptyState($("#mission-list"), "Connect Supabase to load your missions.");

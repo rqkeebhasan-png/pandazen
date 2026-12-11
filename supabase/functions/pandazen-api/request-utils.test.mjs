@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mapRpcError, parseActionRequest } from "./request-utils.mjs";
+import { RequestError } from "./telegram-init-data.mjs";
+
+function makeJsonRequest(rawBody) {
+  return new Request("https://example.test/pandazen-api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: rawBody,
+  });
+}
+
+test("parseActionRequest rejects malformed JSON with 400 RequestError", async () => {
+  await assert.rejects(
+    parseActionRequest(makeJsonRequest("{bad json")),
+    (error) => error instanceof RequestError && error.status === 400 && /Invalid JSON/.test(error.message),
+  );
+});
+
+test("parseActionRequest rejects unknown game actions", async () => {
+  await assert.rejects(
+    parseActionRequest(makeJsonRequest(JSON.stringify({ action: "give_free_bamboo", init_data: "abc" }))),
+    (error) => error instanceof RequestError && error.status === 400 && /valid game action/.test(error.message),
+  );
+});
+
+test("parseActionRequest validates batched tap_count bounds", async () => {
+  const valid = await parseActionRequest(
+    makeJsonRequest(JSON.stringify({ action: "tap_bamboo", init_data: "abc", payload: { tap_count: 15 } })),
+  );
+  assert.equal(valid.payload.tap_count, 15);
+
+  for (const invalidCount of [0, -1, 1.5, 51, "5"]) {
+    await assert.rejects(
+      parseActionRequest(
+        makeJsonRequest(JSON.stringify({ action: "tap_bamboo", init_data: "abc", payload: { tap_count: invalidCount } })),
+      ),
+      (error) => error instanceof RequestError && error.status === 400 && /Tap count/.test(error.message),
+    );
+  }
+});
+
+test("mapRpcError forwards domain validation errors (22023) as 400", () => {
+  const mapped = mapRpcError({ code: "22023", message: "Not enough energy to tap" });
+  assert.deepEqual(mapped, { status: 400, message: "Not enough energy to tap" });
+});
+
+test("mapRpcError masks unexpected database errors as 500", () => {
+  const mapped = mapRpcError({
+    code: "42P01",
+    message: 'relation "public.pandazen_players" does not exist',
+  });
+  assert.deepEqual(mapped, {
+    status: 500,
+    message: "The game server could not complete that request.",
+  });
+});
