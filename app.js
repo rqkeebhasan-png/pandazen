@@ -1,27 +1,37 @@
 const config = window.PANDAZEN_CONFIG || {};
-const TAP_BATCH_DELAY_MS = 140;
-const TAP_BATCH_FLUSH_SIZE = 20;
 const MAX_TAP_BATCH_SIZE = 50;
 const AUTO_SYNC_INTERVAL_MS = 15_000;
+const CACHE_PREFIX = "pandazen:cache:v1:";
+const UPGRADE_BASE_COSTS = {
+  tap_power: 100,
+  max_energy: 100,
+  energy_regen: 150,
+  passive_income: 200,
+};
 const reducedMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 const state = {
   endpointUrl: null,
   anonKey: null,
+  serverGame: null,
   game: null,
   loading: false,
   activeTab: "home",
   pendingActions: new Set(),
+  pendingOps: [],
+  nextOpId: 1,
   lastSyncAt: 0,
   sessionOffline: null,
   tapQueue: 0,
   tapInFlight: 0,
-  tapTimer: null,
   tapAnimation: null,
+  suppressNextClick: false,
   backendChain: Promise.resolve(),
   socialDirty: false,
   energySnapshot: null,
   balanceSnapshot: null,
+  levelSnapshot: null,
+  badgeSnapshot: null,
   renderKeys: {
     missions: null,
     upgrades: null,
@@ -98,12 +108,6 @@ function showConnection(title, message, status = "loading") {
   els.retryButton.hidden = status !== "error";
 }
 
-function setBusy(button, busy, label) {
-  button.disabled = busy;
-  button.classList.toggle("is-busy", busy);
-  if (label) button.setAttribute("aria-label", label);
-}
-
 function showEmptyState(container, message) {
   const empty = document.createElement("p");
   empty.className = "empty-state";
@@ -122,7 +126,10 @@ function setTab(tab) {
     else button.removeAttribute("aria-current");
   });
   els.mainContent.focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (window.scrollY > 0) window.scrollTo(0, 0);
+  if ((tab === "missions" || tab === "upgrade") && state.game && (state.tapQueue > 0 || state.tapInFlight > 0)) {
+    renderCurrentGame();
+  }
   if ((tab === "leaderboard" || tab === "friends") && state.socialDirty && state.endpointUrl && !state.loading) {
     void loadGame({ silent: true });
   }
@@ -175,11 +182,54 @@ function updateEnergyUI() {
   els.tapButton.disabled = tapDisabled;
 }
 
+function getLevelName(bamboo) {
+  const value = Number(bamboo) || 0;
+  if (value >= 1_000_000) return "Panda King";
+  if (value >= 100_000) return "Panda Master";
+  if (value >= 10_000) return "Kung Fu Panda";
+  if (value >= 1_000) return "Bamboo Eater";
+  return "Baby Panda";
+}
+
+function getUpgradeCost(key, level) {
+  const baseCost = UPGRADE_BASE_COSTS[key];
+  if (!baseCost) return 0;
+  return Math.ceil(Number((baseCost * Math.pow(1.65, Number(level) || 0)).toFixed(6)));
+}
+
+function getPendingTapCount() {
+  return state.tapQueue + state.tapInFlight;
+}
+
 function getOptimisticBamboo() {
   const player = state.game?.player;
   if (!player) return 0;
-  const pending = (state.tapQueue + state.tapInFlight) * (Number(player.tap_power) || 0);
+  const pending = getPendingTapCount() * (Number(player.tap_power) || 0);
   return (Number(player.bamboo) || 0) + pending;
+}
+
+function getOptimisticMissions(missions = [], pendingTaps = getPendingTapCount()) {
+  if (!pendingTaps || !missions.length) return missions;
+  return missions.map((mission) => {
+    if (mission.id !== "daily_taps" || mission.claimed) return mission;
+    const goal = Number(mission.goal) || 25;
+    const progress = Math.min(goal, (Number(mission.progress) || 0) + pendingTaps);
+    if (progress === mission.progress) return mission;
+    return {
+      ...mission,
+      progress,
+      progress_percent: Math.floor(Math.min(100, (progress / goal) * 100)),
+      completed: progress >= goal,
+    };
+  });
+}
+
+function getOptimisticUpgrades(upgrades = [], bamboo = getOptimisticBamboo()) {
+  if (!upgrades.length) return upgrades;
+  return upgrades.map((upgrade) => {
+    const affordable = bamboo >= Number(upgrade.cost);
+    return affordable === Boolean(upgrade.affordable) ? upgrade : { ...upgrade, affordable };
+  });
 }
 
 function updateBalanceUI() {
@@ -195,6 +245,177 @@ function updateBalanceUI() {
   const formatted = formatNumber(bamboo);
   els.bambooBalance.textContent = formatted;
   els.shopBalance.textContent = formatted;
+}
+
+function updateLevelUI() {
+  const els = dom();
+  const player = state.game?.player;
+  if (!player) {
+    state.levelSnapshot = null;
+    return;
+  }
+  const level = getPendingTapCount() > 0 ? getLevelName(getOptimisticBamboo()) : player.level;
+  if (state.levelSnapshot === level) return;
+  state.levelSnapshot = level;
+  els.playerLevel.textContent = level;
+}
+
+function updateMissionBadgeUI() {
+  const els = dom();
+  const missions = state.game?.missions;
+  if (!missions) {
+    state.badgeSnapshot = null;
+    return;
+  }
+  const pendingTaps = getPendingTapCount();
+  const hasReady = missions.some((mission) => {
+    if (mission.claimed) return false;
+    if (mission.completed) return true;
+    return mission.id === "daily_taps" && (Number(mission.progress) || 0) + pendingTaps >= (Number(mission.goal) || 25);
+  });
+  const hidden = !hasReady;
+  if (state.badgeSnapshot === hidden) return;
+  state.badgeSnapshot = hidden;
+  els.missionBadge.hidden = hidden;
+}
+
+function updateTapUI() {
+  updateEnergyUI();
+  updateBalanceUI();
+  updateLevelUI();
+  updateMissionBadgeUI();
+}
+
+function applyOptimisticOp(game, op) {
+  if (!game?.player) return game;
+  const player = game.player;
+  const missions = game.missions || [];
+  const upgrades = game.upgrades || [];
+
+  if (op.rpcName === "upgrade_game") {
+    const key = op.args?.upgrade_key;
+    const target = upgrades.find((u) => u.key === key);
+    if (!target) return game;
+    const cost = Number(target.cost);
+    if (Number(player.bamboo) < cost) return game;
+
+    const newBamboo = Number(player.bamboo) - cost;
+    const nextLevel = Number(target.level) + 1;
+    const nextPlayer = {
+      ...player,
+      bamboo: newBamboo,
+      level: getLevelName(newBamboo),
+      tap_power: Number(player.tap_power) + (key === "tap_power" ? 1 : 0),
+      max_energy: Number(player.max_energy) + (key === "max_energy" ? 250 : 0),
+      energy_regen_per_minute: Number(player.energy_regen_per_minute) + (key === "energy_regen" ? 1 : 0),
+      passive_income_per_hour: Number(player.passive_income_per_hour) + (key === "passive_income" ? 25 : 0),
+    };
+    const nextUpgrades = upgrades.map((u) => {
+      const level = u.key === key ? nextLevel : u.level;
+      const uCost = u.key === key ? getUpgradeCost(key, nextLevel) : u.cost;
+      return {
+        ...u,
+        level,
+        cost: uCost,
+        affordable: newBamboo >= Number(uCost),
+      };
+    });
+    const nextMissions = missions.map((m) => (
+      m.id === "daily_upgrade"
+        ? { ...m, progress: 1, progress_percent: 100, completed: true }
+        : m
+    ));
+    return { ...game, player: nextPlayer, upgrades: nextUpgrades, missions: nextMissions };
+  }
+
+  if (op.rpcName === "claim_mission") {
+    const missionId = op.args?.mission_id;
+    const target = missions.find((m) => m.id === missionId);
+    if (!target || !target.completed || target.claimed) return game;
+
+    const newBamboo = Number(player.bamboo) + Number(target.reward);
+    const nextPlayer = {
+      ...player,
+      bamboo: newBamboo,
+      level: getLevelName(newBamboo),
+    };
+    const nextMissions = missions.map((m) => (m.id === missionId ? { ...m, claimed: true } : m));
+    const nextUpgrades = upgrades.map((u) => ({ ...u, affordable: newBamboo >= Number(u.cost) }));
+    return { ...game, player: nextPlayer, missions: nextMissions, upgrades: nextUpgrades };
+  }
+
+  if (op.rpcName === "claim_daily_reward") {
+    if (!player.daily_reward?.available) return game;
+    const newBamboo = Number(player.bamboo) + Number(player.daily_reward.amount);
+    const nextPlayer = {
+      ...player,
+      bamboo: newBamboo,
+      level: getLevelName(newBamboo),
+      daily_streak: player.daily_reward.streak_day,
+      daily_reward: { ...player.daily_reward, available: false },
+    };
+    const nextUpgrades = upgrades.map((u) => ({ ...u, affordable: newBamboo >= Number(u.cost) }));
+    return { ...game, player: nextPlayer, upgrades: nextUpgrades };
+  }
+
+  return game;
+}
+
+function deriveGame(serverGame, pendingOps) {
+  if (!serverGame) return null;
+  let derived = serverGame;
+  for (const op of pendingOps) {
+    derived = applyOptimisticOp(derived, op);
+  }
+  return derived;
+}
+
+function getCacheKey() {
+  try {
+    const telegram = window.Telegram?.WebApp;
+    let userId = telegram?.initDataUnsafe?.user?.id;
+    if (!userId && telegram?.initData) {
+      const userJson = new URLSearchParams(telegram.initData).get("user");
+      if (userJson) userId = JSON.parse(userJson)?.id;
+    }
+    return userId ? `${CACHE_PREFIX}${userId}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedGame() {
+  if (!state.serverGame) return;
+  try {
+    const key = getCacheKey();
+    if (!key || !window.localStorage) return;
+    window.localStorage.setItem(key, JSON.stringify({
+      game: state.serverGame,
+      lastSyncAt: state.lastSyncAt,
+      sessionOffline: state.sessionOffline,
+    }));
+  } catch {
+    // Storage quota or privacy mode should never block gameplay.
+  }
+}
+
+function hydrateFromCache() {
+  try {
+    const key = getCacheKey();
+    if (!key || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.game?.player || !parsed?.game?.offline_earnings) return false;
+    state.serverGame = parsed.game;
+    state.lastSyncAt = Number(parsed.lastSyncAt) || 0;
+    state.sessionOffline = parsed.sessionOffline || { ...parsed.game.offline_earnings };
+    renderCurrentGame();
+    showConnection("Your grove is ready", "Syncing latest progress…", "ready");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function applyOfflineSnapshot(data, isFullLoad) {
@@ -244,7 +465,7 @@ function createMissionCard(mission) {
   action.type = "button";
   action.textContent = claimed ? "Collected" : complete ? `Claim · ${formatNumber(mission.reward)} ✧` : `+${formatNumber(mission.reward)} ✧`;
   action.disabled = !complete || claimed || state.pendingActions.has(`mission:${mission.id}`);
-  if (complete && !claimed) action.addEventListener("click", () => claimMission(mission.id, action));
+  if (complete && !claimed) action.addEventListener("click", () => claimMission(mission.id));
   item.append(icon, details, action);
   return item;
 }
@@ -279,7 +500,7 @@ function createUpgradeCard(upgrade) {
   button.textContent = `${formatNumber(upgrade.cost)} ✧`;
   button.disabled = !upgrade.affordable || state.pendingActions.has(`upgrade:${upgrade.key}`);
   button.setAttribute("aria-label", `Upgrade ${upgrade.name} for ${formatNumber(upgrade.cost)} bamboo`);
-  button.addEventListener("click", () => buyUpgrade(upgrade.key, button));
+  button.addEventListener("click", () => buyUpgrade(upgrade.key));
   item.append(icon, details, button);
   return item;
 }
@@ -329,22 +550,32 @@ function createFriendRow(friend) {
   return row;
 }
 
-function render(rawGame) {
-  const els = dom();
+function commitServerGame(rawGame) {
   const hasSocial = rawGame.friends != null && rawGame.leaderboard != null;
   state.socialDirty = !hasSocial;
-  const game = {
+  state.serverGame = {
     ...rawGame,
-    friends: rawGame.friends ?? state.game?.friends ?? { count: 0, bamboo_earned: 0, list: [] },
-    leaderboard: rawGame.leaderboard ?? state.game?.leaderboard ?? [],
+    friends: rawGame.friends ?? state.serverGame?.friends ?? { count: 0, bamboo_earned: 0, list: [] },
+    leaderboard: rawGame.leaderboard ?? state.serverGame?.leaderboard ?? [],
   };
+  saveCachedGame();
+  renderCurrentGame();
+}
+
+function renderCurrentGame() {
+  const els = dom();
+  const game = deriveGame(state.serverGame, state.pendingOps);
+  if (!game) return;
   state.game = game;
   const player = game.player;
+  const pendingTaps = getPendingTapCount();
+  const optimisticBamboo = getOptimisticBamboo();
+
   els.playerName.textContent = player.display_name;
-  els.playerLevel.textContent = player.level;
   els.streakCount.textContent = formatNumber(player.daily_streak);
   els.profileInitial.textContent = player.avatar_emoji || "🐼";
   updateBalanceUI();
+  updateLevelUI();
   els.energyRate.textContent = `+${formatNumber(player.energy_regen_per_minute)} / min`;
   updateEnergyUI();
   els.tapPowerValue.textContent = formatNumber(player.tap_power);
@@ -363,7 +594,7 @@ function render(rawGame) {
   els.dailyButton.disabled = !player.daily_reward.available || state.pendingActions.has("daily");
 
   const pendingKeys = [...state.pendingActions];
-  const missions = game.missions || [];
+  const missions = getOptimisticMissions(game.missions || [], pendingTaps);
   const missionsKey = `${JSON.stringify(missions)}|${pendingKeys.filter((k) => k.startsWith("mission:")).join(",")}`;
   if (missionsKey !== state.renderKeys.missions) {
     state.renderKeys.missions = missionsKey;
@@ -376,10 +607,10 @@ function render(rawGame) {
     els.missionSummaryText.textContent = completedMissions
       ? `${completedMissions} little ${completedMissions === 1 ? "win is" : "wins are"} ready to collect.`
       : "Your next little win is waiting.";
-    els.missionBadge.hidden = completedMissions === 0;
   }
+  updateMissionBadgeUI();
 
-  const upgrades = game.upgrades || [];
+  const upgrades = getOptimisticUpgrades(game.upgrades || [], optimisticBamboo);
   const upgradesKey = `${JSON.stringify(upgrades)}|${pendingKeys.filter((k) => k.startsWith("upgrade:")).join(",")}`;
   if (upgradesKey !== state.renderKeys.upgrades) {
     state.renderKeys.upgrades = upgradesKey;
@@ -459,7 +690,7 @@ async function loadGame({ silent = false } = {}) {
     validateGame(data);
     state.lastSyncAt = Date.now();
     applyOfflineSnapshot(data, true);
-    render(data);
+    commitServerGame(data);
     showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
   } catch (error) {
     console.error("Could not load Pandazen game state:", error);
@@ -472,10 +703,6 @@ async function loadGame({ silent = false } = {}) {
 }
 
 function flushTaps({ keepalive = false } = {}) {
-  if (state.tapTimer) {
-    clearTimeout(state.tapTimer);
-    state.tapTimer = null;
-  }
   if (!state.endpointUrl || state.tapQueue <= 0) return Promise.resolve();
 
   const batchCount = Math.min(MAX_TAP_BATCH_SIZE, state.tapQueue);
@@ -491,17 +718,20 @@ function flushTaps({ keepalive = false } = {}) {
       validateGame(data);
       state.lastSyncAt = Date.now();
       applyOfflineSnapshot(data, false);
-      render(data);
+      commitServerGame(data);
       showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
     } catch (error) {
       console.error("Pandazen action failed (tap_bamboo):", error);
       showConnection("That didn’t go through", error.message || "Your game data was not changed. Please try again.", "error");
       $("#tap-error").textContent = "Tap didn’t register — your bamboo is safe. Try again.";
     } finally {
-      if (!settled) state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
-      if (state.game) {
-        updateEnergyUI();
-        updateBalanceUI();
+      if (!settled) {
+        state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
+        state.tapQueue = 0;
+      }
+      if (state.game) updateTapUI();
+      if (settled && state.tapQueue > 0 && state.tapInFlight === 0) {
+        void flushTaps({ keepalive });
       }
     }
   });
@@ -512,39 +742,38 @@ function flushTaps({ keepalive = false } = {}) {
   return requestPromise;
 }
 
-async function runAction(actionKey, rpcName, args, button, onSuccess) {
-  if (!state.endpointUrl || state.pendingActions.has(actionKey)) return;
-  state.pendingActions.add(actionKey);
-  if (button) setBusy(button, true);
+async function runAction(actionKey, rpcName, args, { lockKey = true } = {}) {
+  if (!state.endpointUrl || (lockKey && state.pendingActions.has(actionKey))) return;
+  if (lockKey) state.pendingActions.add(actionKey);
+  const op = { id: state.nextOpId++, rpcName, args };
+  state.pendingOps.push(op);
+  renderCurrentGame();
+
   try {
     await flushTaps();
     const data = await enqueueBackend(() => callBackend(rpcName, args));
     validateGame(data);
-    state.pendingActions.delete(actionKey);
-    if (button) setBusy(button, false);
+    state.pendingOps = state.pendingOps.filter((item) => item.id !== op.id);
+    if (lockKey) state.pendingActions.delete(actionKey);
     state.lastSyncAt = Date.now();
     applyOfflineSnapshot(data, false);
-    render(data);
-    if (onSuccess) onSuccess(data);
+    commitServerGame(data);
     showConnection("Your grove is ready", "Game progress is synced with the server.", "ready");
   } catch (error) {
+    state.pendingOps = state.pendingOps.filter((item) => item.id !== op.id);
+    if (lockKey) state.pendingActions.delete(actionKey);
     console.error(`Pandazen action failed (${rpcName}):`, error);
     showConnection("That didn’t go through", error.message || "Your game data was not changed. Please try again.", "error");
-  } finally {
-    if (state.pendingActions.has(actionKey)) {
-      state.pendingActions.delete(actionKey);
-      if (button) setBusy(button, false);
-      if (state.game) render(state.game);
-    }
+    if (state.serverGame) renderCurrentGame();
   }
 }
 
-function claimMission(missionId, button) {
-  runAction(`mission:${missionId}`, "claim_mission", { mission_id: missionId }, button);
+function claimMission(missionId) {
+  void runAction(`mission:${missionId}`, "claim_mission", { mission_id: missionId });
 }
 
-function buyUpgrade(upgradeKey, button) {
-  runAction(`upgrade:${upgradeKey}`, "upgrade_game", { upgrade_key: upgradeKey }, button);
+function buyUpgrade(upgradeKey) {
+  void runAction(`upgrade:${upgradeKey}`, "upgrade_game", { upgrade_key: upgradeKey }, { lockKey: false });
 }
 
 function tapPanda() {
@@ -552,7 +781,7 @@ function tapPanda() {
   const button = els.tapButton;
   if (!state.game || button.disabled) return;
   if (getAvailableEnergy() < state.game.player.tap_power) {
-    updateEnergyUI();
+    updateTapUI();
     return;
   }
 
@@ -562,10 +791,10 @@ function tapPanda() {
     state.tapAnimation = button.animate(
       [
         { transform: "scale(1)" },
-        { transform: "scale(0.91)", offset: 0.4 },
+        { transform: "scale(0.92)", offset: 0.35 },
         { transform: "scale(1)" },
       ],
-      { duration: 165, easing: "ease-out" },
+      { duration: 110, easing: "ease-out" },
     );
   }
   try {
@@ -575,27 +804,19 @@ function tapPanda() {
   }
 
   state.tapQueue += 1;
-  updateEnergyUI();
-  updateBalanceUI();
+  updateTapUI();
 
-  const isLeadingTap = state.tapInFlight === 0 && !state.tapTimer;
-  const shouldFlushImmediately =
-    isLeadingTap
-    || state.tapQueue >= TAP_BATCH_FLUSH_SIZE
-    || getAvailableEnergy() < state.game.player.tap_power;
-
-  if (shouldFlushImmediately) {
+  if (
+    state.tapInFlight === 0
+    || state.tapQueue >= MAX_TAP_BATCH_SIZE
+    || getAvailableEnergy() < state.game.player.tap_power
+  ) {
     void flushTaps();
-  } else if (!state.tapTimer) {
-    state.tapTimer = setTimeout(() => {
-      state.tapTimer = null;
-      void flushTaps();
-    }, TAP_BATCH_DELAY_MS);
   }
 }
 
 function claimDaily() {
-  runAction("daily", "claim_daily_reward", {}, $("#daily-button"));
+  void runAction("daily", "claim_daily_reward", {});
 }
 
 async function copyInvite() {
@@ -625,7 +846,22 @@ async function initialize() {
     event.preventDefault();
     setTab(button.dataset.tabLink);
   }));
-  $("#tap-button").addEventListener("click", tapPanda);
+  const tapButton = $("#tap-button");
+  tapButton.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    state.suppressNextClick = true;
+    tapPanda();
+    setTimeout(() => {
+      state.suppressNextClick = false;
+    }, 350);
+  });
+  tapButton.addEventListener("click", () => {
+    if (state.suppressNextClick) {
+      state.suppressNextClick = false;
+      return;
+    }
+    tapPanda();
+  });
   $("#daily-button").addEventListener("click", claimDaily);
   $("#copy-invite").addEventListener("click", copyInvite);
   $("#refresh-button").addEventListener("click", () => loadGame());
@@ -650,7 +886,7 @@ async function initialize() {
   });
 
   setInterval(() => {
-    if (state.game) updateEnergyUI();
+    if (state.game && document.visibilityState !== "hidden") updateEnergyUI();
   }, 1000);
 
   if (!config.supabaseUrl || !config.supabaseAnonKey) {
@@ -664,7 +900,8 @@ async function initialize() {
   try {
     state.endpointUrl = `${config.supabaseUrl.replace(/\/+$/, "")}/functions/v1/pandazen-api`;
     state.anonKey = config.supabaseAnonKey;
-    await loadGame();
+    const hydrated = hydrateFromCache();
+    await loadGame({ silent: hydrated });
   } catch (error) {
     console.error("Could not initialize Pandazen API:", error);
     showConnection("Couldn’t connect to Supabase", "Check your project URL, anon key, and network connection.", "error");
