@@ -21,6 +21,7 @@ const state = {
   backendChain: Promise.resolve(),
   socialDirty: false,
   energySnapshot: null,
+  balanceSnapshot: null,
   renderKeys: {
     missions: null,
     upgrades: null,
@@ -174,6 +175,28 @@ function updateEnergyUI() {
   els.tapButton.disabled = tapDisabled;
 }
 
+function getOptimisticBamboo() {
+  const player = state.game?.player;
+  if (!player) return 0;
+  const pending = (state.tapQueue + state.tapInFlight) * (Number(player.tap_power) || 0);
+  return (Number(player.bamboo) || 0) + pending;
+}
+
+function updateBalanceUI() {
+  const els = dom();
+  const player = state.game?.player;
+  if (!player) {
+    state.balanceSnapshot = null;
+    return;
+  }
+  const bamboo = getOptimisticBamboo();
+  if (state.balanceSnapshot === bamboo) return;
+  state.balanceSnapshot = bamboo;
+  const formatted = formatNumber(bamboo);
+  els.bambooBalance.textContent = formatted;
+  els.shopBalance.textContent = formatted;
+}
+
 function applyOfflineSnapshot(data, isFullLoad) {
   if (isFullLoad) {
     state.sessionOffline = { ...data.offline_earnings };
@@ -321,8 +344,7 @@ function render(rawGame) {
   els.playerLevel.textContent = player.level;
   els.streakCount.textContent = formatNumber(player.daily_streak);
   els.profileInitial.textContent = player.avatar_emoji || "🐼";
-  els.bambooBalance.textContent = formatNumber(player.bamboo);
-  els.shopBalance.textContent = formatNumber(player.bamboo);
+  updateBalanceUI();
   els.energyRate.textContent = `+${formatNumber(player.energy_regen_per_minute)} / min`;
   updateEnergyUI();
   els.tapPowerValue.textContent = formatNumber(player.tap_power);
@@ -477,7 +499,10 @@ function flushTaps({ keepalive = false } = {}) {
       $("#tap-error").textContent = "Tap didn’t register — your bamboo is safe. Try again.";
     } finally {
       if (!settled) state.tapInFlight = Math.max(0, state.tapInFlight - batchCount);
-      if (state.game) updateEnergyUI();
+      if (state.game) {
+        updateEnergyUI();
+        updateBalanceUI();
+      }
     }
   });
 
@@ -551,6 +576,7 @@ function tapPanda() {
 
   state.tapQueue += 1;
   updateEnergyUI();
+  updateBalanceUI();
 
   const isLeadingTap = state.tapInFlight === 0 && !state.tapTimer;
   const shouldFlushImmediately =
