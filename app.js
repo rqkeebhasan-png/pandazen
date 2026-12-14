@@ -261,8 +261,16 @@ function applyPrefsToUI() {
   els.prefFx.checked = state.prefs.fx;
 
   els.soundToggle.setAttribute("aria-pressed", String(state.prefs.sound));
-  $(".icon-sound-on", els.soundToggle).hidden = !state.prefs.sound;
-  $(".icon-sound-off", els.soundToggle).hidden = state.prefs.sound;
+  const soundOnIcon = $(".icon-sound-on", els.soundToggle);
+  const soundOffIcon = $(".icon-sound-off", els.soundToggle);
+  if (soundOnIcon) {
+    soundOnIcon.toggleAttribute?.("hidden", !state.prefs.sound);
+    soundOnIcon.style.display = state.prefs.sound ? "block" : "none";
+  }
+  if (soundOffIcon) {
+    soundOffIcon.toggleAttribute?.("hidden", state.prefs.sound);
+    soundOffIcon.style.display = state.prefs.sound ? "none" : "block";
+  }
 }
 
 function playSound(kind) {
