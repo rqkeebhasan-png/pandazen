@@ -4,6 +4,7 @@ const AUTO_SYNC_INTERVAL_MS = 15_000;
 const CACHE_PREFIX = "pandazen:cache:v2:";
 const PREFS_KEY = "pandazen:prefs:v1";
 const DEMO_KEY = "pandazen:demo:v2";
+const VISITED_LINKS_KEY = "pandazen:visited_links:v1";
 
 const UPGRADE_BASE_COSTS = {
   tap_power: 100,
@@ -51,6 +52,7 @@ const state = {
   suppressNextClick: false,
   backendChain: Promise.resolve(),
   socialDirty: false,
+  visitedLinks: new Set(),
   flowCount: 0,
   flowLastTapAt: 0,
   flowDecayTimer: 0,
@@ -156,6 +158,8 @@ function dom() {
       missionCount: $("#mission-count"),
       missionProgress: $("#mission-progress"),
       missionList: $("#mission-list"),
+      linkTasksSection: $("#link-tasks-section"),
+      linkTaskList: $("#link-task-list"),
       milestoneCount: $("#milestone-count"),
       milestoneList: $("#milestone-list"),
       missionBadge: $("#mission-badge"),
@@ -552,6 +556,10 @@ function updateMissionBadgeUI() {
   let readyCount = 0;
   for (const mission of missions) {
     if (mission.claimed) continue;
+    if (mission.task_type === "link") {
+      if (state.visitedLinks.has(mission.id)) readyCount += 1;
+      continue;
+    }
     const isTapReady = mission.id === "daily_taps"
       && (Number(mission.progress) || 0) + pendingTaps >= (Number(mission.goal) || 25);
     if (mission.completed || isTapReady) readyCount += 1;
@@ -731,10 +739,50 @@ function getMilestones(game, bamboo) {
   ];
 }
 
+function loadVisitedLinks() {
+  try {
+    const raw = window.localStorage?.getItem(VISITED_LINKS_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) state.visitedLinks = new Set(arr.map(String));
+    }
+  } catch {
+    // Ignore storage issues.
+  }
+}
+
+function markLinkVisited(taskId) {
+  state.visitedLinks.add(String(taskId));
+  try {
+    window.localStorage?.setItem(VISITED_LINKS_KEY, JSON.stringify([...state.visitedLinks]));
+  } catch {
+    // Ignore storage issues.
+  }
+}
+
+function openTaskLink(mission) {
+  const url = mission.action_url;
+  if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+    const telegram = window.Telegram?.WebApp;
+    if (url.startsWith("https://t.me/") && telegram?.openTelegramLink) {
+      telegram.openTelegramLink(url);
+    } else if (telegram?.openLink) {
+      telegram.openLink(url);
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  }
+  markLinkVisited(mission.id);
+  state.renderKeys.missions = null;
+  renderCurrentGame();
+}
+
 function createMissionCard(mission) {
   const item = document.createElement("article");
   item.className = "mission-card panel";
-  const complete = Boolean(mission.completed);
+  const isLink = mission.task_type === "link";
+  const visited = isLink && state.visitedLinks.has(mission.id);
+  const complete = isLink ? visited : Boolean(mission.completed);
   const claimed = Boolean(mission.claimed);
   const progress = Math.max(0, Math.min(100, Number(mission.progress_percent) || 0));
 
@@ -748,29 +796,43 @@ function createMissionCard(mission) {
   const title = document.createElement("h3");
   title.textContent = mission.title;
   const description = document.createElement("p");
-  description.textContent = mission.description;
-  const progressWrap = document.createElement("div");
-  progressWrap.className = "mission-progress-row";
-  const progressTrack = document.createElement("span");
-  progressTrack.className = "mission-progress-track";
-  const progressFill = document.createElement("span");
-  progressFill.style.width = `${progress}%`;
-  progressTrack.append(progressFill);
-  const progressLabel = document.createElement("span");
-  progressLabel.textContent = `${formatNumber(mission.progress)} / ${formatNumber(mission.goal)}`;
-  progressWrap.append(progressTrack, progressLabel);
-  details.append(title, description, progressWrap);
+  description.textContent = mission.description || (isLink ? "Open the link and return to claim your reward." : "");
+  details.append(title, description);
+
+  if (!isLink) {
+    const progressWrap = document.createElement("div");
+    progressWrap.className = "mission-progress-row";
+    const progressTrack = document.createElement("span");
+    progressTrack.className = "mission-progress-track";
+    const progressFill = document.createElement("span");
+    progressFill.style.width = `${progress}%`;
+    progressTrack.append(progressFill);
+    const progressLabel = document.createElement("span");
+    progressLabel.textContent = `${formatNumber(mission.progress)} / ${formatNumber(mission.goal)}`;
+    progressWrap.append(progressTrack, progressLabel);
+    details.append(progressWrap);
+  }
 
   const action = document.createElement("button");
-  action.className = `button mission-action${claimed ? " is-claimed" : complete ? " button-primary" : ""}`;
   action.type = "button";
-  action.textContent = claimed
-    ? "Collected ✓"
-    : complete
-      ? `Claim +${formatNumber(mission.reward)}`
-      : `+${formatNumber(mission.reward)} 🪙`;
-  action.disabled = !complete || claimed || state.pendingActions.has(`mission:${mission.id}`);
-  if (complete && !claimed) action.addEventListener("click", () => claimMission(mission.id));
+  if (claimed) {
+    action.className = "button mission-action is-claimed";
+    action.textContent = "Collected ✓";
+    action.disabled = true;
+  } else if (isLink && !visited) {
+    action.className = "button mission-action button-primary";
+    action.textContent = `Open ↗ · +${formatNumber(mission.reward)}`;
+    action.addEventListener("click", () => openTaskLink(mission));
+  } else if (complete) {
+    action.className = "button mission-action button-primary";
+    action.textContent = `Claim +${formatNumber(mission.reward)}`;
+    action.disabled = state.pendingActions.has(`mission:${mission.id}`);
+    action.addEventListener("click", () => claimMission(mission.id));
+  } else {
+    action.className = "button mission-action";
+    action.textContent = `+${formatNumber(mission.reward)} 🪙`;
+    action.disabled = true;
+  }
 
   item.append(icon, details, action);
   return item;
@@ -1099,14 +1161,22 @@ function renderCurrentGame() {
 
   const pendingKeys = [...state.pendingActions];
   const missions = getOptimisticMissions(game.missions || [], pendingTaps);
-  const missionsKey = `${JSON.stringify(missions)}|${pendingKeys.filter((k) => k.startsWith("mission:")).join(",")}`;
+  const visitedKey = [...state.visitedLinks].sort().join(",");
+  const missionsKey = `${JSON.stringify(missions)}|${visitedKey}|${pendingKeys.filter((k) => k.startsWith("mission:")).join(",")}`;
   if (missionsKey !== state.renderKeys.missions) {
     state.renderKeys.missions = missionsKey;
-    if (missions.length) els.missionList.replaceChildren(...missions.map(createMissionCard));
-    else showEmptyState(els.missionList, "No missions are available right now.");
+    const dailyMissions = missions.filter((m) => m.task_type !== "link");
+    const linkMissions = missions.filter((m) => m.task_type === "link");
 
-    const readyMissions = missions.filter((m) => m.completed && !m.claimed);
-    const doneMissions = missions.filter((m) => m.completed || m.claimed).length;
+    if (dailyMissions.length) els.missionList.replaceChildren(...dailyMissions.map(createMissionCard));
+    else showEmptyState(els.missionList, "No daily missions are available right now.");
+
+    els.linkTasksSection.hidden = linkMissions.length === 0;
+    if (linkMissions.length) els.linkTaskList.replaceChildren(...linkMissions.map(createMissionCard));
+    else els.linkTaskList.replaceChildren();
+
+    const readyMissions = missions.filter((m) => !m.claimed && (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed));
+    const doneMissions = missions.filter((m) => m.claimed || (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed)).length;
     els.missionCount.textContent = `${doneMissions} / ${missions.length}`;
     els.missionsRailMeta.textContent = `${doneMissions} / ${missions.length}`;
     els.missionProgress.style.width = missions.length ? `${(doneMissions / missions.length) * 100}%` : "0%";
@@ -1254,9 +1324,10 @@ function createDefaultDemoState() {
     },
     offline_earnings: { amount: 42, hours: 1.7 },
     missions: [
-      { id: "daily_taps", title: "Wake up the panda", description: "Tap your panda 25 times today.", icon: "⚡", progress: 8, goal: 25, progress_percent: 32, reward: 50, completed: false, claimed: false },
-      { id: "daily_upgrade", title: "A little glow-up", description: "Pick up one dojo upgrade today.", icon: "↑", progress: 0, goal: 1, progress_percent: 0, reward: 75, completed: false, claimed: false },
-      { id: "daily_invite", title: "Panda pals", description: "Invite a friend to join your grove.", icon: "♡", progress: 0, goal: 1, progress_percent: 0, reward: 100, completed: false, claimed: false },
+      { id: "daily_taps", title: "Wake up the panda", description: "Tap your panda 25 times today.", icon: "⚡", task_type: "daily_metric", progress: 8, goal: 25, progress_percent: 32, reward: 50, completed: false, claimed: false },
+      { id: "daily_upgrade", title: "A little glow-up", description: "Pick up one dojo upgrade today.", icon: "↑", task_type: "daily_metric", progress: 0, goal: 1, progress_percent: 0, reward: 75, completed: false, claimed: false },
+      { id: "daily_invite", title: "Panda pals", description: "Invite a friend to join your grove.", icon: "♡", task_type: "daily_metric", progress: 0, goal: 1, progress_percent: 0, reward: 100, completed: false, claimed: false },
+      { id: "task_tg_chan", title: "Join Pandazen Announcements", description: "Open our Telegram channel to claim bonus bamboo.", icon: "📢", task_type: "link", action_url: "https://t.me/PandazenBot", progress: 0, goal: 1, progress_percent: 0, reward: 250, completed: true, claimed: false },
     ],
     upgrades: buildUpgradeObjects(levels, bamboo),
     friends: {
@@ -1537,9 +1608,8 @@ function claimMission(missionId) {
 function claimAllReadyMissions() {
   const missions = getOptimisticMissions(state.game?.missions || [], getPendingTapCount());
   for (const m of missions) {
-    if (m.completed && !m.claimed) {
-      claimMission(m.id);
-    }
+    const ready = !m.claimed && (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed);
+    if (ready) claimMission(m.id);
   }
 }
 
@@ -1709,6 +1779,7 @@ async function shareInvite() {
 
 async function initialize() {
   loadPrefs();
+  loadVisitedLinks();
   applyPrefsToUI();
 
   const telegram = window.Telegram?.WebApp;
@@ -1812,9 +1883,11 @@ async function initialize() {
   els.resetDemoButton.addEventListener("click", () => {
     try {
       window.localStorage?.removeItem(DEMO_KEY);
+      window.localStorage?.removeItem(VISITED_LINKS_KEY);
     } catch {
       // Ignore.
     }
+    state.visitedLinks.clear();
     state.pendingOps = [];
     state.tapQueue = 0;
     enableDemoMode();
