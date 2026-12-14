@@ -32,6 +32,13 @@ create index if not exists pandazen_players_last_active_idx
 create index if not exists pandazen_players_created_at_idx
   on public.pandazen_players (created_at desc);
 
+create index if not exists pandazen_task_claims_task_key_idx
+  on public.pandazen_task_claims (task_key);
+
+create index if not exists pandazen_mission_progress_claimed_idx
+  on public.pandazen_mission_progress (mission_key)
+  where claimed_at is not null;
+
 insert into public.pandazen_tasks (
   task_key, title, description, icon, task_type, metric_key, goal, reward, action_url, is_active, sort_order
 )
@@ -669,7 +676,7 @@ begin
         'last_active_at', p.last_active_at,
         'created_at', p.created_at
       ) order by
-        case when v_filter = 'top' then p.bamboo else null end desc,
+        (case when v_filter = 'top' then p.bamboo else 0::bigint end) desc,
         p.last_active_at desc
       )
       from (
@@ -686,7 +693,7 @@ begin
           or last_active_at >= v_now - interval '24 hours'
         )
         order by
-          case when v_filter = 'top' then bamboo else null end desc,
+          (case when v_filter = 'top' then bamboo else 0::bigint end) desc,
           last_active_at desc
         limit 100
       ) p
