@@ -3,7 +3,7 @@ const MAX_TAP_BATCH_SIZE = 50;
 const AUTO_SYNC_INTERVAL_MS = 15_000;
 const CACHE_PREFIX = "pandazen:cache:v2:";
 const PREFS_KEY = "pandazen:prefs:v1";
-const DEMO_KEY = "pandazen:demo:v2";
+const DEMO_KEY = "pandazen:demo:v3";
 const VISITED_LINKS_KEY = "pandazen:visited_links:v1";
 
 const UPGRADE_BASE_COSTS = {

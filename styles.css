@@ -115,6 +115,10 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+#main-content {
+  outline: none;
+}
+
 h1,
 h2,
 h3,
