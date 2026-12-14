@@ -1289,6 +1289,7 @@ function saveDemoGame() {
 
 function runDemoAction(action, payload = {}) {
   const cur = structuredClone(state.serverGame || loadDemoGame());
+  cur.offline_earnings = { amount: 0, hours: 0 };
   const p = cur.player;
   const elapsedMin = state.lastSyncAt > 0 ? Math.max(0, (Date.now() - state.lastSyncAt) / 60_000) : 0;
   p.energy = Math.min(p.max_energy, Math.floor(p.energy + elapsedMin * p.energy_regen_per_minute));
