@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dojo">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#090a14" />
+    <meta name="theme-color" content="#090817" />
     <meta
       name="description"
-      content="A cozy little bamboo-tapping adventure. Play Pandazen in Telegram."
+      content="Tap, evolve, and grow your moonlit bamboo sanctuary in Pandazen."
     />
-    <title>Pandazen — Bamboo Club</title>
+    <title>Pandazen — Tap • Play • Earn</title>
     <link rel="preconnect" href="https://uibxipgdfccgbmnwftgv.supabase.co" crossorigin />
     <link rel="preconnect" href="https://telegram.org" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -23,233 +23,749 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
+    <svg width="0" height="0" style="position:fixed;left:-9999px;pointer-events:none" aria-hidden="true">
+      <defs>
+        <radialGradient id="furLight" cx="46%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="78%" stop-color="#eef2ff"/>
+          <stop offset="100%" stop-color="#cbd5e1"/>
+        </radialGradient>
+        <linearGradient id="furDark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#27223d"/>
+          <stop offset="100%" stop-color="#12101f"/>
+        </linearGradient>
+        <linearGradient id="purpleCape" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9333ea"/>
+          <stop offset="100%" stop-color="#4c1d95"/>
+        </linearGradient>
+        <linearGradient id="goldArmor" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+        <linearGradient id="royalCape" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#dc2626"/>
+          <stop offset="100%" stop-color="#7f1d1d"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="ambient-backdrop"></div>
+      <div class="ambient-vignette"></div>
+      <div class="ambient-orb orb-moon"></div>
+      <div class="ambient-orb orb-aura"></div>
+      <div class="bamboo-fringe fringe-left"></div>
+      <div class="bamboo-fringe fringe-right"></div>
+    </div>
+
     <div class="app-shell">
+      <!-- TOP GAME HUD -->
       <header class="topbar">
-        <a class="brand" href="#" aria-label="Pandazen home" data-tab-link="home">
-          <span class="brand-mark" aria-hidden="true">🐼</span>
-          <span class="brand-name">panda<span>zen</span></span>
-          <span class="brand-pill">CLUB</span>
-        </a>
-        <div class="topbar-right">
-          <div class="streak-chip" title="Daily login streak">
-            <span aria-hidden="true">🔥</span>
-            <span id="streak-count">—</span>
-            <span class="streak-label">day streak</span>
+        <button class="hud-profile-pill" id="hud-profile-btn" type="button" aria-label="Open panda profile">
+          <span class="hud-avatar-ring">
+            <img id="profile-photo" alt="" hidden />
+            <span class="hud-avatar-emoji" id="profile-initial" aria-hidden="true">🐼</span>
+          </span>
+          <span class="hud-player-meta">
+            <span class="hud-player-name-row">
+              <strong id="player-name">Panda friend</strong>
+              <span class="hud-lv-tag" id="hud-level-tag">Lv. 1</span>
+            </span>
+            <span class="hud-xp-track" aria-hidden="true">
+              <span class="hud-xp-fill" id="hud-xp-fill"></span>
+            </span>
+          </span>
+        </button>
+
+        <div class="hud-resources">
+          <div class="resource-pill resource-coins" title="Your Bamboo Coins">
+            <span class="coin-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" fill="url(#coinGrad)" stroke="#fef08a" stroke-width="1.4"/>
+                <path d="M12 6.2 15.8 12 12 17.8 8.2 12 12 6.2Z" fill="#78350f" opacity=".65"/>
+                <defs>
+                  <linearGradient id="coinGrad" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#fde047"/>
+                    <stop offset="1" stop-color="#f59e0b"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </span>
+            <span class="resource-value" id="bamboo-balance">—</span>
+            <button class="resource-plus" type="button" data-tab-link="missions" aria-label="Earn more bamboo in Missions">+</button>
           </div>
-          <button class="profile-button" id="profile-button" type="button" aria-label="Player profile">
-            <span id="profile-initial">🐼</span>
+
+          <div class="resource-pill resource-energy" title="Current Energy">
+            <span class="bolt-badge" aria-hidden="true">
+              <svg viewBox="0 0 20 20"><path d="M11.6 1.5 4 11h5.1l-1 7.5 7.9-9.5h-5.2l.8-7.5Z" fill="currentColor"/></svg>
+            </span>
+            <span class="resource-value" id="energy-count">— / —</span>
+            <button class="resource-plus" type="button" data-tab-link="upgrade" aria-label="Upgrade energy in Shop">+</button>
+          </div>
+
+          <button class="hud-icon-btn" id="sound-toggle" type="button" aria-label="Toggle sound effects" aria-pressed="true" title="Sound effects">
+            <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
+              <path d="M11 5 6 9H3v6h3l5 4V5ZM22 9l-6 6M16 9l6 6" />
+            </svg>
+          </button>
+
+          <button class="hud-icon-btn" id="settings-button" type="button" aria-label="Open settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
           </button>
         </div>
       </header>
 
       <main id="main-content" tabindex="-1">
-        <section class="connection-panel panel" id="connection-panel" aria-live="polite">
-          <div class="connection-icon" id="connection-icon">✧</div>
+        <section class="connection-panel panel" id="connection-panel" aria-live="polite" hidden>
+          <div class="connection-icon" id="connection-icon">✦</div>
           <div class="connection-copy">
-            <strong id="connection-title">Connecting to your grove…</strong>
-            <span id="connection-message">Your game data comes from the server.</span>
+            <strong id="connection-title">Connecting to your sanctuary…</strong>
+            <span id="connection-message">Syncing your verified Telegram grove.</span>
           </div>
-          <button class="connection-action" id="retry-button" type="button" hidden>Try again</button>
+          <div class="connection-actions">
+            <button class="connection-action" id="demo-button" type="button" hidden>Demo mode</button>
+            <button class="connection-action" id="retry-button" type="button" hidden>Retry</button>
+            <button class="connection-close" id="dismiss-banner" type="button" aria-label="Dismiss notice" hidden>×</button>
+          </div>
         </section>
 
-        <section class="view active" id="home-view" aria-labelledby="welcome-title">
-          <div class="welcome-row">
-            <div>
-              <p class="eyebrow"><span class="status-dot"></span> YOUR LITTLE BAMBOO GROVE</p>
-              <h1 id="welcome-title">Hey, <span id="player-name">Panda friend</span> <span aria-hidden="true">✦</span></h1>
-              <p class="subheading">A little tap, a little zen. Your grove is waiting.</p>
+        <!-- HOME ARENA VIEW -->
+        <section class="view active" id="home-view" aria-labelledby="arena-brand-title">
+          <div class="arena-hero-header">
+            <div class="brand-crest">
+              <svg class="brand-crown" viewBox="0 0 36 24" aria-hidden="true">
+                <path d="M3 20 6 6l8 7 4-10 4 10 8-7 3 14H3Z" fill="url(#crownTopGrad)" stroke="#fef08a" stroke-width="1.4" stroke-linejoin="round"/>
+                <defs>
+                  <linearGradient id="crownTopGrad" x1="3" y1="3" x2="33" y2="20" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#fde047"/>
+                    <stop offset="1" stop-color="#f59e0b"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <h1 class="arena-title" id="arena-brand-title">PANDAZEN</h1>
+              <p class="arena-subtitle">Tap • Play • Earn</p>
             </div>
-            <div class="level-pill"><span class="level-icon" aria-hidden="true">✿</span><span id="player-level">Baby Panda</span></div>
+
+            <div class="arena-status-row">
+              <span class="sync-pill" id="sync-badge" data-state="connecting">
+                <span class="sync-dot"></span>
+                <span id="sync-badge-text">Syncing</span>
+              </span>
+              <button class="rank-chip" id="level-badge-btn" type="button" data-tab-link="evolution">
+                <span id="level-icon" aria-hidden="true">🌱</span>
+                <span id="player-level">Baby Panda</span>
+              </button>
+              <button class="icon-chip-sm" id="refresh-button" type="button" aria-label="Sync game data" title="Sync now">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-1a7 7 0 0 0-12-4L4 12m16 0-3 5a7 7 0 0 1-12-1"/></svg>
+              </button>
+            </div>
           </div>
 
-          <div class="home-grid">
-            <section class="bamboo-card panel" aria-label="Tap to earn bamboo">
-              <div class="card-orbit orbit-one"></div>
-              <div class="card-orbit orbit-two"></div>
-              <div class="bamboo-card-top">
-                <span class="soft-label">YOUR BAMBOO</span>
-                <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh game data" title="Refresh">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m10-1a7 7 0 0 0-12-4L4 12m16 0-3 5a7 7 0 0 1-12-1"/></svg>
-                </button>
+          <div class="arena-stage-grid">
+            <!-- LEFT FLOATING HUD RAIL -->
+            <aside class="hud-rail-left" aria-label="Quick game panels">
+              <button class="rail-tile" id="open-daily-modal" type="button">
+                <span class="rail-badge" id="daily-rail-badge" hidden>!</span>
+                <span class="rail-icon tile-gold" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="9" width="18" height="12" rx="2.5" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M12 9v12M3 13h18M12 9c-2.5 0-4.5-1.4-4.5-3.1A2.2 2.2 0 0 1 12 5.4V9Zm0 0c2.5 0 4.5-1.4 4.5-3.1A2.2 2.2 0 0 0 12 5.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="rail-label">Daily Reward</span>
+                <small class="rail-meta" id="daily-rail-meta">Streak —</small>
+              </button>
+
+              <button class="rail-tile" type="button" data-tab-link="missions">
+                <span class="rail-badge" id="missions-rail-badge" hidden>!</span>
+                <span class="rail-icon tile-emerald" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="4" width="16" height="16" rx="4" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="m8.5 12.2 2.5 2.5 4.8-5.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="rail-label">Missions</span>
+                <small class="rail-meta" id="missions-rail-meta">0 / 3</small>
+              </button>
+
+              <button class="rail-tile" type="button" data-tab-link="leaderboard">
+                <span class="rail-icon tile-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="rail-label">Leaderboard</span>
+                <small class="rail-meta">Top Ranks</small>
+              </button>
+            </aside>
+
+            <!-- CENTER INTERACTIVE PANDA STAGE -->
+            <section class="panda-arena" aria-label="Tap to earn bamboo">
+              <div class="speech-bubble" id="speech-bubble">
+                <span class="speech-pointer" aria-hidden="true">👆</span>
+                <span id="speech-text">Tap the Panda to earn Bamboo!</span>
               </div>
-              <div class="balance-line">
-                <span class="bamboo-symbol" aria-hidden="true">✧</span>
-                <span class="balance-value" id="bamboo-balance">—</span>
-              </div>
-              <div class="panda-stage">
-                <div class="panda-halo"></div>
-                <div class="panda-spark spark-a" aria-hidden="true">✦</div>
-                <div class="panda-spark spark-b" aria-hidden="true">✧</div>
-                <div class="panda-spark spark-c" aria-hidden="true">✦</div>
+
+              <div class="panda-stage" id="panda-stage">
+                <div class="moon-glow" aria-hidden="true"></div>
+                <div class="floating-layer" id="floating-layer" aria-hidden="true"></div>
+
                 <button class="panda-button" id="tap-button" type="button" aria-label="Tap the panda to earn bamboo" disabled>
-                  <span class="panda-emoji" aria-hidden="true">🐼</span>
+                  <div class="pedestal-glow" aria-hidden="true"></div>
+                  <svg class="pedestal-svg" viewBox="0 0 260 90" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="pedestalStone" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#352a5c"/>
+                        <stop offset="100%" stop-color="#141029"/>
+                      </linearGradient>
+                      <linearGradient id="pedestalRim" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#7c3aed"/>
+                        <stop offset="50%" stop-color="#c084fc"/>
+                        <stop offset="100%" stop-color="#38bdf8"/>
+                      </linearGradient>
+                    </defs>
+                    <ellipse cx="130" cy="54" rx="112" ry="26" fill="#0d0a1c" opacity=".85"/>
+                    <ellipse cx="130" cy="46" rx="102" ry="22" fill="url(#pedestalStone)" stroke="url(#pedestalRim)" stroke-width="2.5"/>
+                    <ellipse cx="130" cy="42" rx="84" ry="15" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="10 6" opacity=".75"/>
+                    <ellipse cx="130" cy="42" rx="64" ry="10" fill="rgba(168,85,247,0.18)"/>
+                  </svg>
+
+                  <svg class="panda-svg" id="panda-svg" viewBox="0 0 220 230" data-stage="0" aria-hidden="true">
+                    <!-- Master / King Aura Halo -->
+                    <circle class="stage-acc acc-aura" cx="110" cy="112" r="92" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="12 8" opacity=".6"/>
+
+                    <!-- Flowing Cape (Kung Fu / Master / King) -->
+                    <path class="stage-acc acc-cape" d="M68 122 C35 128, 16 144, 18 164 C38 158, 56 164, 72 156 Z" fill="url(#purpleCape)"/>
+                    <path class="stage-acc acc-royal-cape" d="M68 122 C32 132, 18 154, 24 176 C48 168, 62 174, 76 162 Z" fill="url(#royalCape)"/>
+
+                    <!-- Legs & Boots -->
+                    <ellipse cx="86" cy="186" rx="18" ry="13" fill="url(#furDark)"/>
+                    <ellipse cx="134" cy="186" rx="18" ry="13" fill="url(#furDark)"/>
+
+                    <!-- Body / Suit -->
+                    <ellipse cx="110" cy="154" rx="44" ry="38" fill="url(#furDark)"/>
+                    <ellipse cx="110" cy="154" rx="28" ry="26" fill="url(#furLight)"/>
+
+                    <!-- Stage 1+ Green Scarf / Tunic -->
+                    <g class="stage-acc acc-scarf-green">
+                      <path d="M74 128c22 10 50 10 72 0l-4 14c-20 8-44 8-64 0Z" fill="#10b981"/>
+                      <path d="M128 134l16 14-11 6-11-14Z" fill="#059669"/>
+                    </g>
+
+                    <!-- Stage 2+ Ninja/Warrior Belt & Scarf -->
+                    <g class="stage-acc acc-warrior">
+                      <path d="M73 128c24 11 50 11 74 0l-5 15c-21 9-43 9-64 0Z" fill="#7c3aed"/>
+                      <rect x="74" y="157" width="72" height="10" rx="5" fill="#5b21b6"/>
+                      <circle cx="110" cy="162" r="9" fill="url(#goldArmor)" stroke="#fef08a" stroke-width="1.5"/>
+                    </g>
+
+                    <!-- Stage 3+ Master Gold Robe Trim -->
+                    <g class="stage-acc acc-master-robe">
+                      <path d="M72 128c25 12 51 12 76 0l8 46H64Z" fill="#312e81" stroke="url(#goldArmor)" stroke-width="2.5"/>
+                      <path d="M101 134v40M119 134v40" stroke="url(#goldArmor)" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- Stage 4 Royal Gold Scepter -->
+                    <g class="stage-acc acc-scepter">
+                      <rect x="166" y="88" width="6" height="96" rx="3" fill="url(#goldArmor)"/>
+                      <circle cx="169" cy="82" r="14" fill="url(#goldArmor)" stroke="#fef08a" stroke-width="2"/>
+                      <circle cx="169" cy="82" r="5" fill="#78350f"/>
+                    </g>
+
+                    <!-- Arms / Raised Hero Fist -->
+                    <ellipse class="panda-arm-left" cx="62" cy="144" rx="16" ry="12" transform="rotate(-32 62 144)" fill="url(#furDark)"/>
+                    <ellipse class="panda-arm-right" cx="158" cy="144" rx="16" ry="12" transform="rotate(28 158 144)" fill="url(#furDark)"/>
+
+                    <!-- Stage 0-1 Bamboo Shoot -->
+                    <g class="stage-acc acc-bamboo">
+                      <rect x="148" y="106" width="8" height="48" rx="4" transform="rotate(18 152 130)" fill="#34d399"/>
+                      <path d="M159 112c9-6 18-3 18 4-6 4-13 2-18-4Z" fill="#6ee7b7"/>
+                    </g>
+
+                    <!-- Ears -->
+                    <circle class="panda-ear ear-left" cx="68" cy="58" r="20" fill="url(#furDark)"/>
+                    <circle cx="68" cy="58" r="9" fill="#3b335c"/>
+                    <circle class="panda-ear ear-right" cx="152" cy="58" r="20" fill="url(#furDark)"/>
+                    <circle cx="152" cy="58" r="9" fill="#3b335c"/>
+
+                    <!-- Head -->
+                    <ellipse cx="110" cy="96" rx="54" ry="46" fill="url(#furLight)"/>
+
+                    <!-- Baby Sprout (Stage 0) -->
+                    <g class="stage-acc acc-sprout">
+                      <path d="M110 50c0-10 3-17 7-20" stroke="#34d399" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                      <path d="M116 31c8-5 16-3 16 4-6 4-12 3-16-4Z" fill="#34d399"/>
+                      <path d="M110 36c-8-5-16-3-16 3 5 4 12 3 16-3Z" fill="#6ee7b7"/>
+                    </g>
+
+                    <!-- Kung Fu Headband (Stage 2 & 3) -->
+                    <g class="stage-acc acc-headband">
+                      <path d="M58 68c22-10 82-10 104 0v10c-22-8-82-8-104 0Z" fill="#7c3aed"/>
+                      <circle cx="110" cy="67" r="7" fill="url(#goldArmor)"/>
+                    </g>
+
+                    <!-- King Crown (Stage 4) -->
+                    <g class="stage-acc acc-crown">
+                      <path d="M80 54 87 26l23 16 23-16 7 28Z" fill="url(#goldArmor)" stroke="#fef08a" stroke-width="1.8" stroke-linejoin="round"/>
+                      <circle cx="110" cy="41" r="4" fill="#ef4444"/>
+                      <circle cx="93" cy="45" r="3" fill="#38bdf8"/>
+                      <circle cx="127" cy="45" r="3" fill="#34d399"/>
+                    </g>
+
+                    <!-- Eye Patches -->
+                    <ellipse cx="86" cy="96" rx="16" ry="18" transform="rotate(-16 86 96)" fill="url(#furDark)"/>
+                    <ellipse cx="134" cy="96" rx="16" ry="18" transform="rotate(16 134 96)" fill="url(#furDark)"/>
+
+                    <!-- Open Eyes -->
+                    <g class="panda-eyes-open">
+                      <circle cx="88" cy="94" r="6.5" fill="#ffffff"/>
+                      <circle cx="89" cy="93.5" r="3.4" fill="#0f0c1d"/>
+                      <circle cx="86" cy="91.5" r="2" fill="#ffffff"/>
+                      <circle cx="132" cy="94" r="6.5" fill="#ffffff"/>
+                      <circle cx="131" cy="93.5" r="3.4" fill="#0f0c1d"/>
+                      <circle cx="129" cy="91.5" r="2" fill="#ffffff"/>
+                    </g>
+                    <!-- Tap Blink Happy Eyes -->
+                    <g class="panda-eyes-happy">
+                      <path d="M79 95c4-5 12-5 16 0" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+                      <path d="M125 95c4-5 12-5 16 0" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+                    </g>
+
+                    <!-- Cheeks, Nose, Smile -->
+                    <ellipse class="panda-blush" cx="70" cy="110" rx="8" ry="4.5" fill="#fb7185" opacity=".45"/>
+                    <ellipse class="panda-blush" cx="150" cy="110" rx="8" ry="4.5" fill="#fb7185" opacity=".45"/>
+                    <ellipse cx="110" cy="107" rx="7" ry="4.5" fill="url(#furDark)"/>
+                    <path d="M102 115c2.5 3.8 5.5 3.8 8 0 2.5 3.8 5.5 3.8 8 0" stroke="#18122b" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                  </svg>
                 </button>
-                <span class="tap-hint">tap your panda</span>
               </div>
-              <div class="energy-section">
-                <div class="energy-label-row">
-                  <span><span class="energy-bolt" aria-hidden="true">ϟ</span> ENERGY</span>
-                  <span id="energy-count">— / —</span>
+
+              <!-- COMPACT ENERGY & FLOW FOOTER -->
+              <div class="arena-energy-bar">
+                <div class="energy-meta-row">
+                  <span class="flow-chip" id="flow-pill" data-tier="0">
+                    <span class="flow-dot"></span>
+                    <span id="flow-label">Calm paws</span>
+                  </span>
+                  <span class="energy-countdown" id="energy-countdown">Syncing…</span>
+                  <span class="energy-rate-chip" id="energy-rate">+— / min</span>
                 </div>
                 <div class="energy-track" role="progressbar" aria-label="Energy" aria-valuemin="0" aria-valuemax="100">
                   <span class="energy-fill" id="energy-fill"></span>
                 </div>
-                <div class="energy-footer">
-                  <span>Refills over time</span>
-                  <span id="energy-rate">—</span>
-                </div>
+                <p class="tap-error" id="tap-error" role="status"></p>
               </div>
-              <p class="tap-error" id="tap-error" role="status"></p>
             </section>
 
-            <div class="side-stack">
-              <section class="daily-card panel" aria-labelledby="daily-title">
-                <div class="daily-icon" aria-hidden="true">🎁</div>
-                <div class="daily-copy">
-                  <p class="soft-label">A LITTLE SOMETHING</p>
-                  <h2 id="daily-title">Daily gift</h2>
-                  <p id="daily-description">Come back each day for a bamboo bonus.</p>
+            <!-- RIGHT FLOATING QUICK-UPGRADE WIDGET & GROVE TELEMETRY -->
+            <aside class="hud-rail-right" aria-label="Quick upgrade and grove stats">
+              <section class="quick-upgrade-card panel" aria-label="Quick upgrade">
+                <div class="quick-up-head">
+                  <div class="quick-up-title">
+                    <strong id="quick-up-name">Tap Power</strong>
+                    <span class="quick-up-arrow" aria-hidden="true">↑</span>
+                  </div>
+                  <div class="quick-up-switcher">
+                    <button class="cycle-btn" id="quick-up-prev" type="button" aria-label="Previous upgrade">‹</button>
+                    <button class="cycle-btn" id="quick-up-next" type="button" aria-label="Next upgrade">›</button>
+                  </div>
                 </div>
-                <button class="button button-purple" id="daily-button" type="button" disabled>
-                  <span id="daily-button-label">Claim gift</span><span aria-hidden="true">↗</span>
+                <p class="quick-up-levels" id="quick-up-levels">Lv. 0 <span aria-hidden="true">→</span> <strong>Lv. 1</strong></p>
+                <p class="quick-up-effect" id="quick-up-effect">+1 bamboo per tap</p>
+                <button class="gold-pill-btn" id="quick-up-btn" type="button" disabled>
+                  <span class="coin-dot" aria-hidden="true">🪙</span>
+                  <span id="quick-up-cost">—</span>
                 </button>
               </section>
 
-              <section class="stats-card panel" aria-label="Your grove stats">
-                <div class="section-heading">
-                  <div>
-                    <p class="soft-label">GROWING TOGETHER</p>
-                    <h2>Your grove</h2>
-                  </div>
-                  <span class="heading-leaf" aria-hidden="true">✿</span>
+              <section class="mini-telemetry panel" aria-label="Grove earnings telemetry">
+                <div class="mini-telemetry-row">
+                  <span>Tap Power</span>
+                  <strong><span id="tap-power-value">—</span> / tap</strong>
                 </div>
-                <div class="stat-row">
-                  <span class="stat-icon purple-icon" aria-hidden="true">↗</span>
-                  <span class="stat-name">Tap power</span>
-                  <span class="stat-value" id="tap-power"><span id="tap-power-value">—</span> <small>/ tap</small></span>
+                <div class="mini-telemetry-row">
+                  <span>Idle Harvest</span>
+                  <strong id="passive-rate">—</strong>
                 </div>
-                <div class="stat-row">
-                  <span class="stat-icon cyan-icon" aria-hidden="true">ϟ</span>
-                  <span class="stat-name">Bamboo / hour</span>
-                  <span class="stat-value" id="passive-rate">—</span>
+                <div class="mini-telemetry-row">
+                  <span>Offline Stash</span>
+                  <strong id="offline-earnings">—</strong>
                 </div>
-                <div class="stat-row">
-                  <span class="stat-icon pink-icon" aria-hidden="true">⌁</span>
-                  <span class="stat-name">Offline stash</span>
-                  <span class="stat-value" id="offline-earnings">—</span>
-                </div>
-                <p class="offline-note" id="offline-note">Offline earnings are collected when you return.</p>
+                <p class="offline-note" id="offline-note">Offline harvest caps at 3h.</p>
               </section>
-
-              <section class="next-step-card panel">
-                <div class="next-step-art" aria-hidden="true">🎋</div>
-                <div class="next-step-copy">
-                  <p class="soft-label">ONE SMALL STEP</p>
-                  <h2>Make your panda stronger</h2>
-                  <p>Little upgrades make a big difference.</p>
-                </div>
-                <button class="round-arrow" type="button" data-tab-link="upgrade" aria-label="Go to upgrades">↗</button>
-              </section>
-            </div>
+            </aside>
           </div>
-
-          <section class="bottom-promo panel">
-            <div class="promo-copy">
-              <span class="promo-label"><span class="status-dot"></span> GOOD THINGS GROW HERE</span>
-              <h2>Take it one tap at a time.</h2>
-              <p>Bamboo is just for fun — keep your paws cozy and your grove growing.</p>
-            </div>
-            <div class="promo-bamboo" aria-hidden="true"><span>🎋</span><span>🎋</span><span>🎋</span></div>
-          </section>
         </section>
 
-        <section class="view" id="missions-view" aria-labelledby="missions-title">
-          <div class="page-heading">
-            <p class="eyebrow"><span class="status-dot"></span> TINY QUESTS, GOOD VIBES</p>
-            <h1 id="missions-title">Missions <span aria-hidden="true">✦</span></h1>
-            <p class="subheading">Little things to do, lovely bamboo to earn.</p>
-          </div>
-          <div class="mission-summary panel">
-            <div class="summary-mascot" aria-hidden="true">🐼</div>
-            <div><p class="soft-label">TODAY'S ADVENTURE</p><h2 id="mission-summary-text">Your next little win is waiting.</h2></div>
-            <div class="summary-progress"><span id="mission-count">— / —</span><div class="mini-progress"><span id="mission-progress"></span></div></div>
-          </div>
-          <div class="section-heading list-heading"><h2>Daily missions</h2><span class="soft-label">RESETS DAILY</span></div>
-          <div class="mission-list" id="mission-list"></div>
-        </section>
-
+        <!-- UPGRADE SHOP VIEW -->
         <section class="view" id="upgrade-view" aria-labelledby="upgrade-title">
           <div class="page-heading">
-            <p class="eyebrow"><span class="status-dot"></span> YOUR PANDA, LEVELING UP</p>
-            <h1 id="upgrade-title">The bamboo shop <span aria-hidden="true">✦</span></h1>
-            <p class="subheading">A few thoughtful upgrades go a long way.</p>
+            <p class="eyebrow"><span class="status-dot"></span> DOJO WORKSHOP</p>
+            <h1 id="upgrade-title">Bamboo Upgrades</h1>
+            <p class="subheading">Level up your panda's strength, stamina, and passive grove harvest.</p>
           </div>
+
           <div class="upgrade-hero panel">
-            <span class="upgrade-hero-bamboo" aria-hidden="true">🎋</span>
-            <p class="soft-label">A BETTER GROVE STARTS HERE</p>
-            <h2>Grow at your own pace.</h2>
-            <p>Spend your bamboo on cozy little improvements.</p>
-            <div class="shop-balance"><span>✧</span><span id="shop-balance">—</span><span class="soft-label">BAMBOO</span></div>
+            <div class="upgrade-hero-top">
+              <div>
+                <p class="soft-label">AVAILABLE BAMBOO</p>
+                <div class="shop-balance">
+                  <span aria-hidden="true">🪙</span>
+                  <span id="shop-balance">—</span>
+                </div>
+              </div>
+              <span class="shop-badge" id="shop-affordable-count">0 ready</span>
+            </div>
+            <div class="shop-stats-strip">
+              <div class="shop-stat"><span class="soft-label">TAP POWER</span><strong id="shop-tap-power">—</strong></div>
+              <div class="shop-stat"><span class="soft-label">MAX ENERGY</span><strong id="shop-max-energy">—</strong></div>
+              <div class="shop-stat"><span class="soft-label">REGEN</span><strong id="shop-energy-regen">—</strong></div>
+              <div class="shop-stat"><span class="soft-label">IDLE / HR</span><strong id="shop-passive-rate">—</strong></div>
+            </div>
           </div>
-          <div class="section-heading list-heading"><h2>Available upgrades</h2><span class="soft-label">4 WAYS TO GROW</span></div>
+
+          <div class="section-heading list-heading">
+            <h2>All upgrades</h2>
+            <span class="soft-label">TAP TO LEVEL UP</span>
+          </div>
           <div class="upgrade-list" id="upgrade-list"></div>
         </section>
 
+        <!-- PANDA EVOLUTION VIEW (CENTER GOLDEN PAW MEDALLION) -->
+        <section class="view" id="evolution-view" aria-labelledby="evolution-title">
+          <div class="evolution-hero">
+            <p class="eyebrow"><span class="status-dot"></span> RANK PATHWAY</p>
+            <h1 id="evolution-title">Panda Evolution</h1>
+            <p class="subheading">Grow stronger, reach higher!</p>
+          </div>
+
+          <section class="rank-progress-card panel">
+            <div class="rank-progress-head">
+              <div class="rank-progress-titles">
+                <span class="soft-label">CURRENT EVOLUTION PROGRESS</span>
+                <strong id="rank-progress-title">Baby Panda → Bamboo Eater</strong>
+              </div>
+              <span class="rank-progress-numbers" id="rank-progress-label">0 / 1,000 ✧</span>
+            </div>
+            <div class="rank-progress-track" role="progressbar" aria-label="Progress to next panda rank" aria-valuemin="0" aria-valuemax="100">
+              <span class="rank-progress-fill" id="rank-progress-fill"></span>
+            </div>
+          </section>
+
+          <div class="evolution-track-grid" id="evolution-grid"></div>
+        </section>
+
+        <!-- MISSIONS VIEW (FROM LEFT RAIL) -->
+        <section class="view" id="missions-view" aria-labelledby="missions-title">
+          <div class="subview-nav">
+            <button class="back-btn" type="button" data-tab-link="home">← Arena</button>
+            <span class="countdown-pill" id="mission-reset-timer">Resets in —</span>
+          </div>
+
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> DAILY QUESTS &amp; BADGES</p>
+            <h1 id="missions-title">Missions</h1>
+            <p class="subheading">Complete daily tasks and unlock permanent sanctuary milestones.</p>
+          </div>
+
+          <div class="mission-summary panel">
+            <div class="summary-mascot" aria-hidden="true">✅</div>
+            <div class="summary-copy">
+              <p class="soft-label">TODAY'S QUESTS</p>
+              <h2 id="mission-summary-text">Your next little win is waiting.</h2>
+            </div>
+            <button class="gold-pill-btn gold-pill-sm" id="claim-all-missions" type="button" hidden>Claim all</button>
+            <div class="summary-progress">
+              <span id="mission-count">— / —</span>
+              <div class="mini-progress"><span id="mission-progress"></span></div>
+            </div>
+          </div>
+
+          <div class="section-heading list-heading">
+            <h2>Daily missions</h2>
+            <span class="soft-label">RESETS AT 00:00 UTC</span>
+          </div>
+          <div class="mission-list" id="mission-list"></div>
+
+          <div class="section-heading list-heading">
+            <h2>Sanctuary milestones</h2>
+            <span class="soft-label" id="milestone-count">0 / 6 UNLOCKED</span>
+          </div>
+          <div class="milestone-grid" id="milestone-list"></div>
+        </section>
+
+        <!-- FRIENDS VIEW -->
         <section class="view" id="friends-view" aria-labelledby="friends-title">
           <div class="page-heading">
-            <p class="eyebrow"><span class="status-dot"></span> MORE PAWS, MORE FUN</p>
-            <h1 id="friends-title">Bring your panda pals <span aria-hidden="true">✦</span></h1>
-            <p class="subheading">Invite a friend to the grove. Good things are better shared.</p>
+            <p class="eyebrow"><span class="status-dot"></span> CO-OP BAMBOO BOOST</p>
+            <h1 id="friends-title">Panda Pals</h1>
+            <p class="subheading">Invite friends into your dojo — you both earn +100 ✧ immediately.</p>
           </div>
+
           <section class="invite-card panel">
-            <div class="invite-art" aria-hidden="true"><span class="invite-panda">🐼</span><span class="invite-heart">♡</span><span class="invite-bamboo">🎋</span></div>
+            <div class="invite-art" aria-hidden="true">
+              <div class="invite-glow"></div>
+              <span class="invite-panda">🐼</span>
+              <span class="invite-badge">+100 ✧</span>
+            </div>
             <div class="invite-content">
-              <p class="soft-label">YOUR LITTLE INVITE</p>
+              <p class="soft-label">YOUR INVITE LINK</p>
               <h2>Grow your grove together</h2>
-              <p>Share your invite link with a friend. When they join, you both get a little bamboo boost.</p>
-              <div class="invite-link-row"><span id="invite-link">Connect to see your invite link</span><button class="button button-purple" id="copy-invite" type="button" disabled>Copy link</button></div>
+              <p>Friends who join with your link start with +100 ✧, and you receive +100 ✧ plus daily mission credit.</p>
+              <div class="invite-link-row">
+                <span id="invite-link">Connect to see your invite link</span>
+              </div>
+              <div class="invite-actions">
+                <button class="gold-pill-btn gold-pill-sm" id="share-invite" type="button" disabled>Share on Telegram</button>
+                <button class="button button-ghost" id="copy-invite" type="button" disabled>Copy link</button>
+              </div>
               <p class="inline-feedback" id="invite-feedback" role="status"></p>
             </div>
           </section>
+
           <div class="friend-stats">
-            <div class="friend-stat panel"><span class="friend-stat-icon" aria-hidden="true">♡</span><span class="soft-label">PANDA PALS</span><strong id="friend-count">—</strong><small>friends in your grove</small></div>
-            <div class="friend-stat panel"><span class="friend-stat-icon cyan-text" aria-hidden="true">✧</span><span class="soft-label">FRIEND BONUS</span><strong id="friend-bonus">—</strong><small>bamboo earned together</small></div>
+            <div class="friend-stat panel">
+              <span class="friend-stat-icon" aria-hidden="true">♡</span>
+              <span class="soft-label">PANDA PALS</span>
+              <strong id="friend-count">—</strong>
+              <small>friends joined</small>
+            </div>
+            <div class="friend-stat panel">
+              <span class="friend-stat-icon gold-text" aria-hidden="true">🪙</span>
+              <span class="soft-label">FRIEND BONUS</span>
+              <strong id="friend-bonus">—</strong>
+              <small>bamboo earned together</small>
+            </div>
           </div>
+
           <section class="panel friends-list-card" id="friends-list-card" hidden>
             <div class="friends-list-head">
               <div>
-                <p class="soft-label">YOUR GROVE</p>
+                <p class="soft-label">YOUR DOJO</p>
                 <h2>Invited panda pals</h2>
               </div>
               <span class="soft-label">RECENT</span>
             </div>
             <div class="friends-list" id="friends-list"></div>
           </section>
-          <section class="panel friends-empty" id="friends-empty"><div aria-hidden="true">🐾</div><h2>Your grove is just getting started</h2><p>Invite a friend and they’ll show up here.</p></section>
+          <section class="panel friends-empty" id="friends-empty">
+            <div aria-hidden="true">🐾</div>
+            <h2>No panda pals yet</h2>
+            <p>Share your link above to earn +100 ✧ together and complete the daily invite quest.</p>
+          </section>
         </section>
 
+        <!-- LEADERBOARD VIEW (FROM LEFT RAIL) -->
         <section class="view" id="leaderboard-view" aria-labelledby="leaderboard-title">
-          <div class="page-heading">
-            <p class="eyebrow"><span class="status-dot"></span> THE PANDA PALS</p>
-            <h1 id="leaderboard-title">Grove leaderboard <span aria-hidden="true">✦</span></h1>
-            <p class="subheading">A little friendly inspiration from the grove.</p>
+          <div class="subview-nav">
+            <button class="back-btn" type="button" data-tab-link="home">← Arena</button>
+            <span class="season-pill"><span class="status-dot"></span> ALL TIME</span>
           </div>
+
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> SANCTUARY STANDINGS</p>
+            <h1 id="leaderboard-title">Leaderboard</h1>
+            <p class="subheading">Top bamboo masters across Pandazen.</p>
+          </div>
+
+          <section class="podium-grid" id="leaderboard-podium" aria-label="Top 3 pandas"></section>
+
+          <div class="your-rank-banner panel" id="your-rank-banner" hidden>
+            <span class="soft-label">YOUR STANDING</span>
+            <strong id="your-rank-text">—</strong>
+          </div>
+
           <div class="leaderboard-card panel">
-            <div class="leaderboard-head"><div><p class="soft-label">THIS SEASON</p><h2>Top pandas</h2></div><span class="season-pill"><span class="status-dot"></span> ALL TIME</span></div>
+            <div class="leaderboard-head">
+              <div>
+                <p class="soft-label">TOP PANDAS</p>
+                <h2>Rankings</h2>
+              </div>
+              <span class="soft-label">BAMBOO BALANCE</span>
+            </div>
             <div class="leaderboard-list" id="leaderboard-list"></div>
-            <div class="leaderboard-foot"><span>✿</span> Kind paws make the grove grow.</div>
+            <div class="leaderboard-foot"><span>✿</span> Climb the ranks to claim the Panda King crown.</div>
           </div>
         </section>
 
+        <!-- PROFILE VIEW (RIGHTMOST BOTTOM NAV TAB) -->
+        <section class="view" id="profile-view" aria-labelledby="profile-view-title">
+          <div class="page-heading">
+            <p class="eyebrow"><span class="status-dot"></span> PANDA DOSSIER</p>
+            <h1 id="profile-view-title">Profile &amp; Milestones</h1>
+            <p class="subheading">Your sanctuary record, rank progress, and preferences.</p>
+          </div>
+
+          <section class="profile-hero panel">
+            <div class="profile-hero-avatar" id="profile-hero-avatar">🐼</div>
+            <div class="profile-hero-info">
+              <strong id="profile-hero-name">Panda friend</strong>
+              <div class="profile-hero-badges">
+                <span class="rank-chip" id="profile-hero-rank">Baby Panda</span>
+                <span class="hud-lv-tag" id="profile-hero-lv">Lv. 1</span>
+                <span class="streak-inline">🔥 <span id="streak-count">0</span>d streak</span>
+              </div>
+            </div>
+            <button class="button button-ghost" id="open-settings-from-profile" type="button">⚙ Settings</button>
+          </section>
+
+          <div class="profile-stats-grid">
+            <div class="profile-stat-card panel"><span class="soft-label">BAMBOO</span><strong id="prof-bamboo">—</strong></div>
+            <div class="profile-stat-card panel"><span class="soft-label">TAP POWER</span><strong id="prof-tap">—</strong></div>
+            <div class="profile-stat-card panel"><span class="soft-label">IDLE / HR</span><strong id="prof-passive">—</strong></div>
+            <div class="profile-stat-card panel"><span class="soft-label">PANDA PALS</span><strong id="prof-friends">—</strong></div>
+          </div>
+
+          <div class="section-heading list-heading">
+            <h2>Quick shortcuts</h2>
+          </div>
+          <div class="shortcut-row">
+            <button class="shortcut-card panel" type="button" data-tab-link="evolution">
+              <span>🐾</span>
+              <div><strong>Panda Evolution</strong><small>View all 5 rank tiers</small></div>
+            </button>
+            <button class="shortcut-card panel" type="button" data-tab-link="missions">
+              <span>✅</span>
+              <div><strong>Daily Missions</strong><small>Quests &amp; rewards</small></div>
+            </button>
+            <button class="shortcut-card panel" type="button" data-tab-link="leaderboard">
+              <span>🏆</span>
+              <div><strong>Leaderboard</strong><small>Top grove players</small></div>
+            </button>
+          </div>
+        </section>
       </main>
 
+      <!-- BOTTOM NAVIGATION BAR WITH CENTER GOLDEN PAW MEDALLION -->
       <nav class="bottom-nav" aria-label="Main navigation">
-        <button class="nav-item active" type="button" data-tab="home" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>Home</span></button>
-        <button class="nav-item" type="button" data-tab="missions"><span class="nav-icon" aria-hidden="true">✧</span><span>Missions</span><i class="nav-badge" id="mission-badge" hidden></i></button>
-        <button class="nav-item" type="button" data-tab="upgrade"><span class="nav-icon" aria-hidden="true">↑</span><span>Upgrade</span></button>
-        <button class="nav-item" type="button" data-tab="friends"><span class="nav-icon" aria-hidden="true">♡</span><span>Friends</span></button>
-        <button class="nav-item" type="button" data-tab="leaderboard"><span class="nav-icon" aria-hidden="true">♧</span><span>Ranks</span></button>
+        <button class="nav-item active" type="button" data-tab="home" aria-current="page">
+          <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          <span>Home</span>
+        </button>
+
+        <button class="nav-item" type="button" data-tab="upgrade">
+          <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 14l4-4 3 3 5-6m0 0h-4m4 0v4"/></svg>
+          <span>Upgrade</span>
+          <i class="nav-badge nav-badge-emerald" id="upgrade-badge" hidden></i>
+        </button>
+
+        <button class="nav-center-paw" type="button" data-tab="evolution" aria-label="Panda Evolution">
+          <span class="paw-wings" aria-hidden="true">
+            <svg viewBox="0 0 72 44" fill="none">
+              <path d="M18 32C10 29 4 21 3 13c7 2 14 6 19 13M54 32c8-3 14-11 15-19-7 2-14 6-19 13" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="paw-medallion">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="9.5" cy="11.5" r="2.7" fill="currentColor"/>
+              <circle cx="16" cy="8.5" r="2.9" fill="currentColor"/>
+              <circle cx="22.5" cy="11.5" r="2.7" fill="currentColor"/>
+              <path d="M16 14.5c-4.2 0-7.2 3.1-7.2 6.5 0 2.6 2 4.3 4.3 4.3 1.2 0 1.9-.5 2.9-.5s1.7.5 2.9.5c2.3 0 4.3-1.7 4.3-4.3 0-3.4-3-6.5-7.2-6.5Z" fill="currentColor"/>
+            </svg>
+          </span>
+        </button>
+
+        <button class="nav-item" type="button" data-tab="friends">
+          <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Friends</span>
+        </button>
+
+        <button class="nav-item" type="button" data-tab="profile">
+          <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
+          <span>Profile</span>
+          <i class="nav-badge" id="mission-badge" hidden></i>
+        </button>
       </nav>
+    </div>
+
+    <!-- DAILY REWARD 7-DAY CALENDAR MODAL -->
+    <div class="modal-backdrop" id="daily-modal" hidden>
+      <section class="modal-sheet panel" role="dialog" aria-modal="true" aria-labelledby="daily-modal-title">
+        <div class="modal-head">
+          <div>
+            <p class="soft-label">DAILY STREAK CALENDAR</p>
+            <h2 id="daily-modal-title">Daily Reward</h2>
+          </div>
+          <button class="modal-close" id="close-daily-modal" type="button" aria-label="Close daily reward">×</button>
+        </div>
+        <p class="modal-desc" id="daily-description">Come back each day for a growing bamboo bonus.</p>
+        <div class="daily-calendar-grid" id="streak-dots"></div>
+        <button class="gold-pill-btn modal-cta" id="daily-button" type="button" disabled>
+          <span id="daily-button-label">Claim gift</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- SETTINGS & PREFERENCES MODAL -->
+    <div class="modal-backdrop" id="profile-modal" hidden>
+      <section class="modal-sheet panel" role="dialog" aria-modal="true" aria-labelledby="modal-profile-title">
+        <div class="modal-head">
+          <div class="modal-profile-id">
+            <div class="modal-avatar" id="modal-avatar">🐼</div>
+            <div>
+              <p class="soft-label">SANCTUARY SETTINGS</p>
+              <h2 id="modal-profile-title">Panda friend</h2>
+              <span class="modal-rank-tag" id="modal-rank-tag">Baby Panda</span>
+            </div>
+          </div>
+          <button class="modal-close" id="close-profile-modal" type="button" aria-label="Close settings">×</button>
+        </div>
+
+        <div class="modal-section">
+          <p class="soft-label">ARENA THEME</p>
+          <div class="theme-picker" role="radiogroup" aria-label="Sanctuary theme">
+            <button class="theme-option active" type="button" data-theme-choice="dojo">
+              <span class="theme-swatch swatch-dojo"></span>Moonlit Dojo
+            </button>
+            <button class="theme-option" type="button" data-theme-choice="jade">
+              <span class="theme-swatch swatch-jade"></span>Jade Grove
+            </button>
+            <button class="theme-option" type="button" data-theme-choice="sakura">
+              <span class="theme-swatch swatch-sakura"></span>Sakura Dusk
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <p class="soft-label">EXPERIENCE &amp; FEEDBACK</p>
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>Bamboo tap sound effects</span>
+              <input type="checkbox" id="pref-sound" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Telegram haptic vibration</span>
+              <input type="checkbox" id="pref-haptics" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Floating coins &amp; particles</span>
+              <input type="checkbox" id="pref-fx" checked />
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer" id="demo-reset-wrap" hidden>
+          <button class="button button-ghost" id="reset-demo-button" type="button">Reset local demo save</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- OFFLINE WELCOME MODAL -->
+    <div class="modal-backdrop" id="offline-modal" hidden>
+      <section class="modal-sheet modal-compact panel" role="dialog" aria-modal="true" aria-labelledby="offline-modal-title">
+        <div class="offline-hero-icon" aria-hidden="true">🌙</div>
+        <p class="soft-label">WELCOME BACK TO THE DOJO</p>
+        <h2 id="offline-modal-title">Your panda kept busy!</h2>
+        <p class="offline-modal-amount">+<span id="offline-modal-value">0</span> 🪙</p>
+        <p class="offline-modal-desc" id="offline-modal-desc">Harvested automatically while you were away.</p>
+        <button class="gold-pill-btn modal-cta" id="close-offline-modal" type="button">Awesome, collect!</button>
+      </section>
     </div>
   </body>
 </html>
