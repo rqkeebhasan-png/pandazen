@@ -1,14 +1,7 @@
-import { mapRpcError, parseActionRequest } from "./request-utils.mjs";
+import { mapRpcError, parseActionRequest, resolveCorsHeaders } from "./request-utils.mjs";
 import { RequestError, verifyTelegramInitData } from "./telegram-init-data.mjs";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Max-Age": "86400",
-};
-
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -37,11 +30,17 @@ async function callPandazenRpc(
 }
 
 Deno.serve(async (request: Request) => {
+  const allowedOriginsEnv = Deno.env.get("ALLOWED_ORIGINS") || "";
+  const { originAllowed, headers: corsHeaders } = resolveCorsHeaders(request, allowedOriginsEnv);
+
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { status: originAllowed ? 200 : 403, headers: corsHeaders });
+  }
+  if (!originAllowed) {
+    return jsonResponse({ error: "Origin not permitted." }, 403, corsHeaders);
   }
   if (request.method !== "POST") {
-    return jsonResponse({ error: "Use POST for Pandazen game actions." }, 405);
+    return jsonResponse({ error: "Use POST for Pandazen game actions." }, 405, corsHeaders);
   }
 
   try {
@@ -52,7 +51,7 @@ Deno.serve(async (request: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!botToken || !supabaseUrl || !serviceRoleKey) {
       console.error("Pandazen Edge Function is missing required Supabase or Telegram secrets.");
-      return jsonResponse({ error: "Pandazen’s secure backend is not configured yet." }, 500);
+      return jsonResponse({ error: "Pandazen’s secure backend is not configured yet." }, 500, corsHeaders);
     }
 
     const { user, startParam: rawStartParam } = await verifyTelegramInitData(initData, botToken);
@@ -73,14 +72,14 @@ Deno.serve(async (request: Request) => {
     if (error) {
       const mapped = mapRpcError(error);
       console.error("Pandazen database action failed:", error);
-      return jsonResponse({ error: mapped.message }, mapped.status);
+      return jsonResponse({ error: mapped.message }, mapped.status, corsHeaders);
     }
-    return jsonResponse(data);
+    return jsonResponse(data, 200, corsHeaders);
   } catch (error) {
     if (error instanceof RequestError) {
-      return jsonResponse({ error: error.message }, error.status);
+      return jsonResponse({ error: error.message }, error.status, corsHeaders);
     }
     console.error("Pandazen request failed:", error);
-    return jsonResponse({ error: "The game server could not complete that request." }, 500);
+    return jsonResponse({ error: "The game server could not complete that request." }, 500, corsHeaders);
   }
 });

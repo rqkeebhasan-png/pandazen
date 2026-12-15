@@ -80,6 +80,12 @@ html[data-theme="sakura"] {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.svg-defs-hidden {
+  position: fixed;
+  left: -9999px;
+  pointer-events: none;
+}
+
 [hidden] {
   display: none !important;
 }

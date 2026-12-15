@@ -1,5 +1,10 @@
 import { RequestError } from "./telegram-init-data.mjs";
 
+const encoder = new TextEncoder();
+
+export const MAX_ACTION_BODY_BYTES = 32_768;
+export const DEFAULT_ALLOWED_ORIGINS = ["https://rqkeebhasan-png.github.io"];
+
 const ALLOWED_ACTIONS = new Set([
   "get_game_state",
   "tap_bamboo",
@@ -10,11 +15,58 @@ const ALLOWED_ACTIONS = new Set([
 
 const GENERIC_SERVER_ERROR = "The game server could not complete that request.";
 
+export function parseAllowedOrigins(rawEnv = "") {
+  const origins = new Set(DEFAULT_ALLOWED_ORIGINS);
+  if (typeof rawEnv === "string" && rawEnv.trim()) {
+    for (const part of rawEnv.split(",")) {
+      const normalized = part.trim().replace(/\/+$/, "");
+      if (normalized) origins.add(normalized);
+    }
+  }
+  return origins;
+}
+
+export function resolveCorsHeaders(request, allowedOriginsEnv = "") {
+  const allowed = parseAllowedOrigins(allowedOriginsEnv);
+  const rawOrigin = request.headers?.get("origin")?.trim() || "";
+  const origin = rawOrigin.replace(/\/+$/, "");
+  const originAllowed = !origin || allowed.has(origin);
+  const allowOriginValue = origin && originAllowed
+    ? origin
+    : DEFAULT_ALLOWED_ORIGINS[0];
+
+  return {
+    originAllowed,
+    headers: {
+      "Access-Control-Allow-Origin": allowOriginValue,
+      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Max-Age": "86400",
+      Vary: "Origin",
+    },
+  };
+}
+
 /** Parse and validate an incoming Edge Function action request body. */
 export async function parseActionRequest(request) {
+  const contentLength = Number(request.headers?.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_ACTION_BODY_BYTES) {
+    throw new RequestError("Request body is too large.", 413);
+  }
+
+  let rawText;
+  try {
+    rawText = await request.text();
+  } catch {
+    throw new RequestError("Could not read request body.", 400);
+  }
+  if (encoder.encode(rawText).byteLength > MAX_ACTION_BODY_BYTES) {
+    throw new RequestError("Request body is too large.", 413);
+  }
+
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(rawText);
   } catch {
     throw new RequestError("Invalid JSON request body.", 400);
   }

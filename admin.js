@@ -364,6 +364,12 @@ function logoutAdmin(message = "") {
 }
 
 async function init() {
+  const fontLink = $("#google-fonts-css");
+  if (fontLink) {
+    if (fontLink.sheet) fontLink.media = "all";
+    else fontLink.addEventListener("load", () => { fontLink.media = "all"; }, { once: true });
+  }
+
   $("#toggle-password").addEventListener("click", () => {
     const input = $("#admin-secret-input");
     const isHidden = input.type === "password";

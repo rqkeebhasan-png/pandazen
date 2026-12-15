@@ -397,9 +397,18 @@ function showCelebrationToast(title, subtitle = "", icon = "🎁", isMilestone =
   if (!stack) return;
   const toast = document.createElement("div");
   toast.className = `fx-toast${isMilestone ? " is-milestone" : ""}`;
-  toast.innerHTML = `<span class="fx-toast-icon" aria-hidden="true">${icon}</span><div class="fx-toast-copy"><strong></strong><span></span></div>`;
-  toast.querySelector("strong").textContent = title;
-  toast.querySelector("span:last-child").textContent = subtitle;
+  const iconEl = document.createElement("span");
+  iconEl.className = "fx-toast-icon";
+  iconEl.setAttribute("aria-hidden", "true");
+  iconEl.textContent = icon || "🎁";
+  const copy = document.createElement("div");
+  copy.className = "fx-toast-copy";
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const sub = document.createElement("span");
+  sub.textContent = subtitle;
+  copy.append(strong, sub);
+  toast.append(iconEl, copy);
   stack.append(toast);
   while (stack.childElementCount > 3) {
     stack.firstElementChild?.remove();
@@ -906,7 +915,7 @@ function openTaskLink(mission) {
     } else if (telegram?.openLink) {
       telegram.openLink(url);
     } else {
-      window.open(url, "_blank", "noopener");
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   }
   markLinkVisited(mission.id);
@@ -2073,10 +2082,15 @@ async function shareInvite() {
       // User cancelled or unsupported.
     }
   }
-  window.open(telegramShareUrl, "_blank", "noopener");
+  window.open(telegramShareUrl, "_blank", "noopener,noreferrer");
 }
 
 async function initialize() {
+  const fontLink = document.getElementById("google-fonts-css");
+  if (fontLink) {
+    if (fontLink.sheet) fontLink.media = "all";
+    else fontLink.addEventListener("load", () => { fontLink.media = "all"; }, { once: true });
+  }
   loadPrefs();
   loadVisitedLinks();
   applyPrefsToUI();

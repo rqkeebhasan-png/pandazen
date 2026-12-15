@@ -7,6 +7,8 @@ import {
 const DEFAULT_MINI_APP_URL = "https://rqkeebhasan-png.github.io/pandazen/";
 const DEFAULT_BOT_USERNAME = "PandazenBot";
 const STATEFUL_COMMANDS = new Set(["start", "play", "daily", "missions", "invite", "leaderboard"]);
+const MAX_BOT_BODY_BYTES = 65_536;
+const encoder = new TextEncoder();
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -70,9 +72,18 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Unauthorized webhook request." }, 401);
   }
 
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_BOT_BODY_BYTES) {
+    return jsonResponse({ error: "Payload too large." }, 413);
+  }
+
   let update: Record<string, unknown>;
   try {
-    update = await request.json();
+    const rawBody = await request.text();
+    if (encoder.encode(rawBody).byteLength > MAX_BOT_BODY_BYTES) {
+      return jsonResponse({ error: "Payload too large." }, 413);
+    }
+    update = JSON.parse(rawBody);
   } catch {
     return jsonResponse({ error: "Invalid JSON payload." }, 400);
   }

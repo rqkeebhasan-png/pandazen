@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mapRpcError, parseActionRequest } from "./request-utils.mjs";
+import { mapRpcError, MAX_ACTION_BODY_BYTES, parseActionRequest, resolveCorsHeaders } from "./request-utils.mjs";
 import { RequestError } from "./telegram-init-data.mjs";
 
 function makeJsonRequest(rawBody) {
@@ -69,4 +69,25 @@ test("mapRpcError masks unexpected database errors as 500", () => {
     status: 500,
     message: "The game server could not complete that request.",
   });
+});
+
+test("parseActionRequest rejects oversized request bodies with 413", async () => {
+  await assert.rejects(
+    parseActionRequest(makeJsonRequest(JSON.stringify({ action: "get_game_state", init_data: "a".repeat(MAX_ACTION_BODY_BYTES + 100) }))),
+    (error) => error instanceof RequestError && error.status === 413,
+  );
+});
+
+test("resolveCorsHeaders enforces origin allowlist", () => {
+  const allowedReq = new Request("https://example.test/pandazen-api", {
+    method: "POST",
+    headers: { Origin: "https://rqkeebhasan-png.github.io" },
+  });
+  assert.equal(resolveCorsHeaders(allowedReq).originAllowed, true);
+
+  const evilReq = new Request("https://example.test/pandazen-api", {
+    method: "POST",
+    headers: { Origin: "https://untrusted.example" },
+  });
+  assert.equal(resolveCorsHeaders(evilReq).originAllowed, false);
 });
