@@ -60,6 +60,9 @@ const state = {
   balanceSnapshot: null,
   levelSnapshot: null,
   badgeSnapshot: null,
+  unlockedMilestoneIds: null,
+  justUnlockedMilestoneId: null,
+  lastUpgradedKey: null,
   audioCtx: null,
   prefs: {
     theme: "dojo",
@@ -107,6 +110,22 @@ function dom() {
       hudXpFill: $("#hud-xp-fill"),
       bambooBalance: $("#bamboo-balance"),
       energyCount: $("#energy-count"),
+      resourceCoinsPill: $(".resource-coins"),
+      resourceEnergyPill: $(".resource-energy"),
+      heroBambooBalance: $("#hero-bamboo-balance"),
+      heroTapPower: $("#hero-tap-power"),
+      heroPassiveRate: $("#hero-passive-rate"),
+      heroRankIcon: $("#hero-rank-icon"),
+      heroRankTitle: $("#hero-rank-title"),
+      heroRankPct: $("#hero-rank-pct"),
+      heroRankFill: $("#hero-rank-fill"),
+      heroRankNext: $("#hero-rank-next"),
+      heroRankRemaining: $("#hero-rank-remaining"),
+      arenaQuickReward: $("#arena-quick-reward"),
+      quickRewardIcon: $("#quick-reward-icon"),
+      quickRewardTitle: $("#quick-reward-title"),
+      quickRewardSub: $("#quick-reward-sub"),
+      quickRewardBtn: $("#quick-reward-btn"),
       soundToggle: $("#sound-toggle"),
       settingsButton: $("#settings-button"),
       levelIcon: $("#level-icon"),
@@ -125,10 +144,13 @@ function dom() {
       flowPill: $("#flow-pill"),
       flowLabel: $("#flow-label"),
       energyCountdown: $("#energy-countdown"),
+      energyArenaReadout: $("#energy-arena-readout"),
       energyRate: $("#energy-rate"),
       energyFill: $("#energy-fill"),
       energyTrack: $(".energy-track"),
       tapError: $("#tap-error"),
+      quickUpgradeCard: $("#quick-upgrade-card"),
+      quickUpTabs: $$(".quick-up-tab"),
       quickUpName: $("#quick-up-name"),
       quickUpPrev: $("#quick-up-prev"),
       quickUpNext: $("#quick-up-next"),
@@ -151,9 +173,12 @@ function dom() {
       rankProgressTitle: $("#rank-progress-title"),
       rankProgressLabel: $("#rank-progress-label"),
       rankProgressFill: $("#rank-progress-fill"),
+      rankProgressPct: $("#rank-progress-pct"),
+      rankProgressRemaining: $("#rank-progress-remaining"),
       evolutionGrid: $("#evolution-grid"),
       missionResetTimer: $("#mission-reset-timer"),
       missionSummaryText: $("#mission-summary-text"),
+      missionNextReward: $("#mission-next-reward"),
       claimAllMissions: $("#claim-all-missions"),
       missionCount: $("#mission-count"),
       missionProgress: $("#mission-progress"),
@@ -206,6 +231,7 @@ function dom() {
       offlineModalValue: $("#offline-modal-value"),
       offlineModalDesc: $("#offline-modal-desc"),
       closeOfflineModal: $("#close-offline-modal"),
+      fxToastStack: $("#fx-toast-stack"),
     };
   }
   return cachedDom;
@@ -323,6 +349,59 @@ function triggerHaptic(style = "light") {
     window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.(style);
   } catch {
     // Optional outside Telegram mobile.
+  }
+}
+
+function triggerNotificationHaptic(type = "success") {
+  if (!state.prefs.haptics) return;
+  try {
+    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(type);
+  } catch {
+    // Optional outside Telegram mobile.
+  }
+}
+
+function pulseElement(el, className = "is-bumped", duration = 450) {
+  if (!el || reducedMotionQuery?.matches) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+  window.setTimeout(() => el.classList.remove(className), duration);
+}
+
+function showCelebrationToast(title, subtitle = "", icon = "🎁", isMilestone = false) {
+  const stack = dom().fxToastStack;
+  if (!stack) return;
+  const toast = document.createElement("div");
+  toast.className = `fx-toast${isMilestone ? " is-milestone" : ""}`;
+  toast.innerHTML = `<span class="fx-toast-icon" aria-hidden="true">${icon}</span><div class="fx-toast-copy"><strong></strong><span></span></div>`;
+  toast.querySelector("strong").textContent = title;
+  toast.querySelector("span:last-child").textContent = subtitle;
+  stack.append(toast);
+  while (stack.childElementCount > 3) {
+    stack.firstElementChild?.remove();
+  }
+  window.setTimeout(() => toast.remove(), 3200);
+}
+
+function spawnBurstAtElement(el, colors = ["#fde047", "#34d399", "#c084fc", "#38bdf8"]) {
+  if (!state.prefs.fx || reducedMotionQuery?.matches || !el) return;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width && !rect.height) return;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  for (let i = 0; i < 10; i += 1) {
+    const p = document.createElement("span");
+    p.className = "fx-burst-particle";
+    const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+    const dist = 36 + Math.random() * 44;
+    p.style.left = `${cx}px`;
+    p.style.top = `${cy}px`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty("--bx", `${Math.cos(angle) * dist}px`);
+    p.style.setProperty("--by", `${Math.sin(angle) * dist}px`);
+    document.body.append(p);
+    window.setTimeout(() => p.remove(), 700);
   }
 }
 
@@ -479,6 +558,7 @@ function updateEnergyUI() {
   };
 
   els.energyCount.textContent = `${formatNumber(availableEnergy)} / ${formatNumber(player.max_energy)}`;
+  els.energyArenaReadout.textContent = `⚡ ${formatNumber(availableEnergy)} / ${formatNumber(player.max_energy)}`;
   const energyPercent = player.max_energy > 0
     ? Math.max(0, Math.min(100, (availableEnergy / player.max_energy) * 100))
     : 0;
@@ -507,9 +587,15 @@ function updateBalanceUI() {
   if (state.balanceSnapshot === bamboo) return;
   state.balanceSnapshot = bamboo;
   const formatted = formatNumber(bamboo);
+  const increased = state.balanceSnapshot !== null && bamboo > state.balanceSnapshot;
   els.bambooBalance.textContent = formatted;
+  els.heroBambooBalance.textContent = formatted;
   els.shopBalance.textContent = formatted;
   els.profBamboo.textContent = formatted;
+  if (increased) {
+    pulseElement(els.heroBambooBalance, "is-popping", 260);
+    pulseElement(els.resourceCoinsPill, "is-bumped", 300);
+  }
 }
 
 function updateLevelUI() {
@@ -535,12 +621,27 @@ function updateLevelUI() {
   els.profileHeroRank.textContent = `${current.icon} ${current.name}`;
   els.profileHeroLv.textContent = `Lv. ${lvNum}`;
 
+  const pctRounded = Math.round(progress);
+  els.heroRankIcon.textContent = current.icon;
+  els.heroRankTitle.textContent = current.name;
+  els.heroRankPct.textContent = `${pctRounded}%`;
+  els.heroRankFill.style.width = `${progress}%`;
+
   if (next) {
+    const remaining = Math.max(0, next.min - bamboo);
+    els.heroRankNext.textContent = `Next: ${next.icon} ${next.name}`;
+    els.heroRankRemaining.textContent = `${formatNumber(remaining)} 🎋 away`;
     els.rankProgressTitle.textContent = `${current.name} → ${next.name}`;
     els.rankProgressLabel.textContent = `${formatNumber(bamboo)} / ${formatNumber(next.min)} 🪙`;
+    els.rankProgressPct.textContent = `${pctRounded}% complete`;
+    els.rankProgressRemaining.textContent = `${formatNumber(remaining)} 🎋 to ${next.name}`;
   } else {
+    els.heroRankNext.textContent = "Highest dojo rank";
+    els.heroRankRemaining.textContent = "Max Rank 👑";
     els.rankProgressTitle.textContent = `${current.name} (Max Evolution!)`;
     els.rankProgressLabel.textContent = `${formatNumber(bamboo)} 🪙`;
+    els.rankProgressPct.textContent = "100% complete";
+    els.rankProgressRemaining.textContent = "All ranks mastered 👑";
   }
   els.rankProgressFill.style.width = `${progress}%`;
 }
@@ -803,14 +904,31 @@ function createMissionCard(mission) {
     const progressWrap = document.createElement("div");
     progressWrap.className = "mission-progress-row";
     const progressTrack = document.createElement("span");
-    progressTrack.className = "mission-progress-track";
+    progressTrack.className = `mission-progress-track${complete ? " is-done" : ""}`;
     const progressFill = document.createElement("span");
     progressFill.style.width = `${progress}%`;
     progressTrack.append(progressFill);
     const progressLabel = document.createElement("span");
-    progressLabel.textContent = `${formatNumber(mission.progress)} / ${formatNumber(mission.goal)}`;
+    progressLabel.textContent = `${formatNumber(mission.progress)} / ${formatNumber(mission.goal)} (${progress}%)`;
     progressWrap.append(progressTrack, progressLabel);
     details.append(progressWrap);
+
+    if (!claimed) {
+      const remaining = Math.max(0, (Number(mission.goal) || 0) - (Number(mission.progress) || 0));
+      const distance = document.createElement("div");
+      distance.className = "mission-distance-note";
+      distance.innerHTML = complete
+        ? `<strong>Reward ready!</strong> Claim +${formatNumber(mission.reward)} 🎋`
+        : `${formatNumber(remaining)} more to earn <strong>+${formatNumber(mission.reward)} 🎋</strong>`;
+      details.append(distance);
+    }
+  } else if (!claimed) {
+    const distance = document.createElement("div");
+    distance.className = "mission-distance-note";
+    distance.innerHTML = visited
+      ? `<strong>Reward ready!</strong> Claim +${formatNumber(mission.reward)} 🎋`
+      : `Open link to unlock <strong>+${formatNumber(mission.reward)} 🎋</strong>`;
+    details.append(distance);
   }
 
   const action = document.createElement("button");
@@ -822,12 +940,15 @@ function createMissionCard(mission) {
   } else if (isLink && !visited) {
     action.className = "button mission-action button-primary";
     action.textContent = `Open ↗ · +${formatNumber(mission.reward)}`;
-    action.addEventListener("click", () => openTaskLink(mission));
+    action.addEventListener("click", () => {
+      triggerHaptic("light");
+      openTaskLink(mission);
+    });
   } else if (complete) {
     action.className = "button mission-action button-primary";
     action.textContent = `Claim +${formatNumber(mission.reward)}`;
     action.disabled = state.pendingActions.has(`mission:${mission.id}`);
-    action.addEventListener("click", () => claimMission(mission.id));
+    action.addEventListener("click", () => claimMission(mission.id, action));
   } else {
     action.className = "button mission-action";
     action.textContent = `+${formatNumber(mission.reward)} 🪙`;
@@ -840,7 +961,8 @@ function createMissionCard(mission) {
 
 function createUpgradeCard(upgrade, bamboo) {
   const item = document.createElement("article");
-  item.className = "upgrade-card panel";
+  const isJustUpgraded = state.lastUpgradedKey === upgrade.key;
+  item.className = `upgrade-card panel${upgrade.affordable ? " is-affordable" : ""}${isJustUpgraded ? " is-upgraded" : ""}`;
 
   const icon = document.createElement("span");
   icon.className = "upgrade-icon";
@@ -877,7 +999,14 @@ function createUpgradeCard(upgrade, bamboo) {
     const pct = Number(upgrade.cost) > 0 ? Math.min(99, Math.floor((bamboo / Number(upgrade.cost)) * 100)) : 0;
     const note = document.createElement("div");
     note.className = "upgrade-progress-note";
-    note.textContent = `${pct}% saved · need ${formatNumber(needed)} 🪙 more`;
+    const text = document.createElement("span");
+    text.textContent = `${pct}% saved · need ${formatNumber(needed)} 🎋 more`;
+    const miniTrack = document.createElement("div");
+    miniTrack.className = "upgrade-mini-track";
+    const miniFill = document.createElement("span");
+    miniFill.style.width = `${pct}%`;
+    miniTrack.append(miniFill);
+    note.append(text, miniTrack);
     details.append(note);
   }
 
@@ -887,7 +1016,7 @@ function createUpgradeCard(upgrade, bamboo) {
   button.textContent = `🪙 ${formatNumber(upgrade.cost)}`;
   button.disabled = !upgrade.affordable || state.pendingActions.has(`upgrade:${upgrade.key}`);
   button.setAttribute("aria-label", `Upgrade ${upgrade.name} for ${formatNumber(upgrade.cost)} bamboo`);
-  button.addEventListener("click", () => buyUpgrade(upgrade.key));
+  button.addEventListener("click", () => buyUpgrade(upgrade.key, button));
 
   item.append(icon, details, button);
   return item;
@@ -902,6 +1031,9 @@ function renderQuickUpgrade() {
   const up = upgrades[idx];
   const nextLv = Number(up.level) + 1;
 
+  els.quickUpTabs.forEach((tab, tabIdx) => {
+    tab.classList.toggle("active", tabIdx === idx);
+  });
   els.quickUpName.textContent = up.name;
   els.quickUpLevels.innerHTML = `Lv. ${formatNumber(up.level)} <span aria-hidden="true">→</span> <strong>Lv. ${formatNumber(nextLv)}</strong>`;
   els.quickUpEffect.textContent = up.effect_label;
@@ -1131,7 +1263,9 @@ function renderCurrentGame() {
   updateEnergyUI();
 
   els.tapPowerValue.textContent = formatNumber(player.tap_power);
+  els.heroTapPower.textContent = formatNumber(player.tap_power);
   els.passiveRate.textContent = `${formatNumber(player.passive_income_per_hour)} / hr`;
+  els.heroPassiveRate.textContent = formatNumber(player.passive_income_per_hour);
   els.profTap.textContent = `+${formatNumber(player.tap_power)}`;
   els.profPassive.textContent = `${formatNumber(player.passive_income_per_hour)}/h`;
   els.shopTapPower.textContent = `+${formatNumber(player.tap_power)}`;
@@ -1184,18 +1318,71 @@ function renderCurrentGame() {
     els.missionSummaryText.textContent = readyMissions.length
       ? `${readyMissions.length} ${readyMissions.length === 1 ? "reward is" : "rewards are"} ready to claim!`
       : "Complete daily tasks to earn bonus Bamboo.";
+
+    const unclaimedPool = missions.filter((m) => !m.claimed).reduce((sum, m) => sum + (Number(m.reward) || 0), 0);
+    const nextIncomplete = missions
+      .filter((m) => !m.claimed && m.task_type !== "link" && !m.completed)
+      .sort((a, b) => (Number(b.progress_percent) || 0) - (Number(a.progress_percent) || 0))[0];
+    if (readyMissions.length) {
+      const readyTotal = readyMissions.reduce((sum, m) => sum + (Number(m.reward) || 0), 0);
+      els.missionNextReward.textContent = `+${formatNumber(readyTotal)} 🎋 ready to collect right now!`;
+    } else if (nextIncomplete) {
+      const left = Math.max(1, (Number(nextIncomplete.goal) || 1) - (Number(nextIncomplete.progress) || 0));
+      els.missionNextReward.textContent = `Closest: ${formatNumber(left)} more on "${nextIncomplete.title}" (+${formatNumber(nextIncomplete.reward)} 🎋)`;
+    } else if (unclaimedPool > 0) {
+      els.missionNextReward.textContent = `+${formatNumber(unclaimedPool)} 🎋 still up for grabs in tasks below.`;
+    } else {
+      els.missionNextReward.textContent = "All daily & social rewards collected! 🌟";
+    }
   }
   updateMissionBadgeUI();
 
+  // Inline ready-reward banner on Home reduces unnecessary page switching.
+  const firstReadyMission = missions.find((m) => !m.claimed && (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed));
+  if (dailyAvail) {
+    els.arenaQuickReward.hidden = false;
+    els.quickRewardIcon.textContent = "🎁";
+    els.quickRewardTitle.textContent = `Day ${formatNumber(player.daily_reward.streak_day)} Daily Gift Ready!`;
+    els.quickRewardSub.textContent = `Collect +${formatNumber(player.daily_reward.amount)} 🎋 right here`;
+    els.quickRewardBtn.textContent = `Claim +${formatNumber(player.daily_reward.amount)}`;
+    els.quickRewardBtn.disabled = state.pendingActions.has("daily");
+    els.quickRewardBtn.dataset.quickRewardType = "daily";
+  } else if (firstReadyMission) {
+    els.arenaQuickReward.hidden = false;
+    els.quickRewardIcon.textContent = firstReadyMission.icon || "🎯";
+    els.quickRewardTitle.textContent = `${firstReadyMission.title} completed!`;
+    els.quickRewardSub.textContent = `Mission reward ready to collect (+${formatNumber(firstReadyMission.reward)} 🎋)`;
+    els.quickRewardBtn.textContent = `Claim +${formatNumber(firstReadyMission.reward)}`;
+    els.quickRewardBtn.disabled = state.pendingActions.has(`mission:${firstReadyMission.id}`);
+    els.quickRewardBtn.dataset.quickRewardType = `mission:${firstReadyMission.id}`;
+  } else {
+    els.arenaQuickReward.hidden = true;
+  }
+
   const milestones = getMilestones(game, optimisticBamboo);
-  const milestoneKey = JSON.stringify(milestones);
+  const unlockedSet = new Set(milestones.filter((m) => m.unlocked).map((m) => m.id));
+  if (state.unlockedMilestoneIds === null) {
+    state.unlockedMilestoneIds = unlockedSet;
+  } else {
+    for (const m of milestones) {
+      if (m.unlocked && !state.unlockedMilestoneIds.has(m.id)) {
+        state.unlockedMilestoneIds.add(m.id);
+        state.justUnlockedMilestoneId = m.id;
+        playSound("reward");
+        triggerNotificationHaptic("success");
+        showCelebrationToast(`Milestone Unlocked: ${m.title}`, m.desc, m.icon || "🏆", true);
+      }
+    }
+  }
+  const milestoneKey = `${JSON.stringify(milestones)}|${state.justUnlockedMilestoneId || ""}`;
   if (milestoneKey !== state.renderKeys.milestones) {
     state.renderKeys.milestones = milestoneKey;
     const unlockedCount = milestones.filter((m) => m.unlocked).length;
     els.milestoneCount.textContent = `${unlockedCount} / ${milestones.length} UNLOCKED`;
     els.milestoneList.replaceChildren(...milestones.map((m) => {
       const card = document.createElement("article");
-      card.className = `milestone-card${m.unlocked ? " is-unlocked" : ""}`;
+      const justUnlocked = state.justUnlockedMilestoneId === m.id;
+      card.className = `milestone-card${m.unlocked ? " is-unlocked" : ""}${justUnlocked ? " is-just-unlocked" : ""}`;
       card.innerHTML = `<span class="milestone-icon" aria-hidden="true">${m.icon}</span><div class="milestone-copy"><strong>${m.title}</strong><small>${m.unlocked ? "Unlocked ✓" : m.desc}</small></div>`;
       return card;
     }));
@@ -1573,7 +1760,12 @@ function flushTaps({ keepalive = false } = {}) {
   return requestPromise;
 }
 
-async function runAction(actionKey, rpcName, args, { lockKey = true, sound = null } = {}) {
+async function runAction(
+  actionKey,
+  rpcName,
+  args,
+  { lockKey = true, sound = null, triggerEl = null, onSuccess = null } = {},
+) {
   if ((!state.endpointUrl && !state.demoMode) || (lockKey && state.pendingActions.has(actionKey))) return;
   if (lockKey) state.pendingActions.add(actionKey);
   const op = { id: state.nextOpId++, rpcName, args };
@@ -1588,9 +1780,14 @@ async function runAction(actionKey, rpcName, args, { lockKey = true, sound = nul
     if (lockKey) state.pendingActions.delete(actionKey);
     state.lastSyncAt = Date.now();
     applyOfflineSnapshot(data, false);
+    if (onSuccess) onSuccess(data, triggerEl);
     commitServerGame(data);
     if (sound) playSound(sound);
-    triggerHaptic("medium");
+    if (rpcName === "claim_mission" || rpcName === "claim_daily_reward") {
+      triggerNotificationHaptic("success");
+    } else {
+      triggerHaptic("medium");
+    }
     if (!state.demoMode) showConnection("Sanctuary synced", "Connected.", "ready");
   } catch (error) {
     state.pendingOps = state.pendingOps.filter((item) => item.id !== op.id);
@@ -1601,24 +1798,59 @@ async function runAction(actionKey, rpcName, args, { lockKey = true, sound = nul
   }
 }
 
-function claimMission(missionId) {
-  void runAction(`mission:${missionId}`, "claim_mission", { mission_id: missionId }, { sound: "reward" });
+function claimMission(missionId, triggerEl = null) {
+  const target = state.game?.missions?.find((m) => m.id === missionId);
+  const reward = Number(target?.reward) || 0;
+  const title = target?.title || "Mission";
+  if (triggerEl) spawnBurstAtElement(triggerEl);
+  void runAction(`mission:${missionId}`, "claim_mission", { mission_id: missionId }, {
+    sound: "reward",
+    triggerEl,
+    onSuccess: () => {
+      showCelebrationToast(`+${formatNumber(reward)} 🎋 Claimed!`, title, target?.icon || "🎯");
+    },
+  });
 }
 
 function claimAllReadyMissions() {
   const missions = getOptimisticMissions(state.game?.missions || [], getPendingTapCount());
   for (const m of missions) {
     const ready = !m.claimed && (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed);
-    if (ready) claimMission(m.id);
+    if (ready) claimMission(m.id, dom().claimAllMissions);
   }
 }
 
-function buyUpgrade(upgradeKey) {
-  void runAction(`upgrade:${upgradeKey}`, "upgrade_game", { upgrade_key: upgradeKey }, { lockKey: false, sound: "upgrade" });
+function buyUpgrade(upgradeKey, triggerEl = null) {
+  const target = state.game?.upgrades?.find((u) => u.key === upgradeKey);
+  state.lastUpgradedKey = upgradeKey;
+  if (triggerEl) spawnBurstAtElement(triggerEl, ["#34d399", "#38bdf8", "#fde047"]);
+  pulseElement(dom().quickUpgradeCard, "is-upgraded", 550);
+  void runAction(`upgrade:${upgradeKey}`, "upgrade_game", { upgrade_key: upgradeKey }, {
+    lockKey: false,
+    sound: "upgrade",
+    triggerEl,
+    onSuccess: (data) => {
+      const updated = data?.upgrades?.find((u) => u.key === upgradeKey);
+      const lv = updated ? `Lv. ${formatNumber(updated.level)}` : "";
+      showCelebrationToast(`${target?.name || "Upgrade"} ${lv}`, target?.effect_label || "Dojo power increased!", UPGRADE_ICONS[upgradeKey] || "⚡");
+      window.setTimeout(() => {
+        if (state.lastUpgradedKey === upgradeKey) state.lastUpgradedKey = null;
+      }, 650);
+    },
+  });
 }
 
-function claimDaily() {
-  void runAction("daily", "claim_daily_reward", {}, { sound: "reward" });
+function claimDaily(triggerEl = dom().dailyButton) {
+  const amount = Number(state.game?.player?.daily_reward?.amount) || 100;
+  const day = Number(state.game?.player?.daily_reward?.streak_day) || 1;
+  if (triggerEl) spawnBurstAtElement(triggerEl);
+  void runAction("daily", "claim_daily_reward", {}, {
+    sound: "reward",
+    triggerEl,
+    onSuccess: () => {
+      showCelebrationToast(`+${formatNumber(amount)} 🎋 Daily Bonus!`, `Day ${formatNumber(day)} streak collected`, "🎁");
+    },
+  });
 }
 
 /* TAP INTERACTION & VISUAL FX */
@@ -1668,12 +1900,13 @@ function spawnTapFeedback(clientX, clientY, amount) {
   const y = Number.isFinite(clientY) && clientY > 0 ? clientY - rect.top : rect.height * 0.42;
 
   const popup = document.createElement("span");
-  popup.className = "floating-popup";
-  popup.textContent = `+${formatNumber(amount)}`;
-  popup.style.left = `${x + (Math.random() * 24 - 12)}px`;
-  popup.style.top = `${y - 10}px`;
+  popup.className = `floating-popup${state.flowCount >= 12 ? " is-combo" : ""}`;
+  popup.textContent = `+${formatNumber(amount)} 🎋`;
+  popup.style.left = `${x + (Math.random() * 26 - 13)}px`;
+  popup.style.top = `${y - 12}px`;
+  popup.style.setProperty("--drift", `${Math.round(Math.random() * 34 - 17)}px`);
   els.floatingLayer.append(popup);
-  window.setTimeout(() => popup.remove(), 750);
+  window.setTimeout(() => popup.remove(), 800);
 
   for (let i = 0; i < 4; i += 1) {
     const spark = document.createElement("span");
@@ -1794,11 +2027,15 @@ async function initialize() {
 
   const els = dom();
   $$(".nav-item, .nav-center-paw").forEach((button) => {
-    button.addEventListener("click", () => setTab(button.dataset.tab));
+    button.addEventListener("click", () => {
+      triggerHaptic("light");
+      setTab(button.dataset.tab);
+    });
   });
   $$("[data-tab-link]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.preventDefault();
+      triggerHaptic("light");
       setTab(button.dataset.tabLink);
     });
   });
@@ -1819,17 +2056,34 @@ async function initialize() {
     tapPanda();
   });
 
+  els.quickUpTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      triggerHaptic("light");
+      state.quickUpgradeIndex = Number(tab.dataset.quickIdx) || 0;
+      renderQuickUpgrade();
+    });
+  });
   els.quickUpPrev.addEventListener("click", () => {
+    triggerHaptic("light");
     state.quickUpgradeIndex -= 1;
     renderQuickUpgrade();
   });
   els.quickUpNext.addEventListener("click", () => {
+    triggerHaptic("light");
     state.quickUpgradeIndex += 1;
     renderQuickUpgrade();
   });
   els.quickUpBtn.addEventListener("click", () => {
     const key = els.quickUpBtn.dataset.upgradeKey;
-    if (key) buyUpgrade(key);
+    if (key) buyUpgrade(key, els.quickUpBtn);
+  });
+  els.quickRewardBtn.addEventListener("click", () => {
+    const rewardType = els.quickRewardBtn.dataset.quickRewardType || "";
+    if (rewardType === "daily") {
+      claimDaily(els.quickRewardBtn);
+    } else if (rewardType.startsWith("mission:")) {
+      claimMission(rewardType.slice(8), els.quickRewardBtn);
+    }
   });
 
   els.soundToggle.addEventListener("click", () => {
@@ -1890,11 +2144,14 @@ async function initialize() {
     state.visitedLinks.clear();
     state.pendingOps = [];
     state.tapQueue = 0;
+    state.unlockedMilestoneIds = null;
+    state.justUnlockedMilestoneId = null;
+    state.lastUpgradedKey = null;
     enableDemoMode();
     closeModal(els.profileModal);
   });
 
-  els.dailyButton.addEventListener("click", claimDaily);
+  els.dailyButton.addEventListener("click", () => claimDaily(els.dailyButton));
   els.claimAllMissions.addEventListener("click", claimAllReadyMissions);
   els.copyInvite.addEventListener("click", copyInvite);
   els.shareInvite.addEventListener("click", shareInvite);

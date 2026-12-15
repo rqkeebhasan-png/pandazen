@@ -17,10 +17,10 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=20261214f" />
+    <link rel="stylesheet" href="styles.css?v=20261215a" />
     <script defer src="config.js"></script>
     <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script type="module" src="app.js?v=20261214f"></script>
+    <script type="module" src="app.js?v=20261215a"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position:fixed;left:-9999px;pointer-events:none" aria-hidden="true">
@@ -90,7 +90,10 @@
                 </defs>
               </svg>
             </span>
-            <span class="resource-value" id="bamboo-balance">—</span>
+            <span class="resource-stack">
+              <span class="resource-label">BAMBOO</span>
+              <span class="resource-value" id="bamboo-balance">—</span>
+            </span>
             <button class="resource-plus" type="button" data-tab-link="missions" aria-label="Earn more bamboo in Missions">+</button>
           </div>
 
@@ -98,7 +101,10 @@
             <span class="bolt-badge" aria-hidden="true">
               <svg viewBox="0 0 20 20"><path d="M11.6 1.5 4 11h5.1l-1 7.5 7.9-9.5h-5.2l.8-7.5Z" fill="currentColor"/></svg>
             </span>
-            <span class="resource-value" id="energy-count">— / —</span>
+            <span class="resource-stack">
+              <span class="resource-label">ENERGY</span>
+              <span class="resource-value" id="energy-count">— / —</span>
+            </span>
             <button class="resource-plus" type="button" data-tab-link="upgrade" aria-label="Upgrade energy in Shop">+</button>
           </div>
 
@@ -165,6 +171,50 @@
               </button>
             </div>
           </div>
+
+          <!-- PROMINENT HOME HERO SCOREBOARD & RANK PROGRESS -->
+          <section class="hero-hud-strip panel" aria-label="Bamboo, Rank, and Next Milestone">
+            <div class="hero-bamboo-block">
+              <span class="hero-hud-label">TOTAL BAMBOO</span>
+              <div class="hero-bamboo-row">
+                <span class="hero-coin-icon" aria-hidden="true">🎋</span>
+                <strong class="hero-bamboo-value" id="hero-bamboo-balance">—</strong>
+              </div>
+              <div class="hero-rate-pills">
+                <span class="hero-rate-chip">+<span id="hero-tap-power">—</span> / tap</span>
+                <span class="hero-rate-chip is-idle">+<span id="hero-passive-rate">—</span> / hr</span>
+              </div>
+            </div>
+
+            <button class="hero-rank-block" type="button" data-tab-link="evolution" aria-label="View rank pathway">
+              <div class="hero-rank-top">
+                <span class="hero-rank-name">
+                  <span id="hero-rank-icon" aria-hidden="true">🌱</span>
+                  <strong id="hero-rank-title">Baby Panda</strong>
+                </span>
+                <span class="hero-rank-pct" id="hero-rank-pct">0%</span>
+              </div>
+              <div class="hero-rank-track" role="progressbar" aria-label="Rank progress" aria-valuemin="0" aria-valuemax="100">
+                <span class="hero-rank-fill" id="hero-rank-fill"></span>
+              </div>
+              <div class="hero-rank-sub">
+                <span id="hero-rank-next">Next: Bamboo Eater</span>
+                <strong id="hero-rank-remaining">— 🎋 away</strong>
+              </div>
+            </button>
+          </section>
+
+          <!-- INLINE READY REWARD BANNER (REDUCES PAGE SWITCHING) -->
+          <section class="arena-quick-reward panel" id="arena-quick-reward" hidden>
+            <div class="quick-reward-copy">
+              <span class="quick-reward-icon" id="quick-reward-icon" aria-hidden="true">🎁</span>
+              <div>
+                <strong id="quick-reward-title">Reward ready!</strong>
+                <small id="quick-reward-sub">Tap to collect without leaving the arena.</small>
+              </div>
+            </div>
+            <button class="gold-pill-btn gold-pill-sm" id="quick-reward-btn" type="button">Claim</button>
+          </section>
 
           <div class="arena-stage-grid">
             <!-- LEFT FLOATING HUD RAIL -->
@@ -353,6 +403,7 @@
                     <span class="flow-dot"></span>
                     <span id="flow-label">Calm paws</span>
                   </span>
+                  <span class="energy-arena-readout" id="energy-arena-readout">⚡ — / —</span>
                   <span class="energy-countdown" id="energy-countdown">Syncing…</span>
                   <span class="energy-rate-chip" id="energy-rate">+— / min</span>
                 </div>
@@ -365,7 +416,13 @@
 
             <!-- RIGHT FLOATING QUICK-UPGRADE WIDGET & GROVE TELEMETRY -->
             <aside class="hud-rail-right" aria-label="Quick upgrade and grove stats">
-              <section class="quick-upgrade-card panel" aria-label="Quick upgrade">
+              <section class="quick-upgrade-card panel" id="quick-upgrade-card" aria-label="Quick upgrade">
+                <div class="quick-up-pills" id="quick-up-pills" role="tablist" aria-label="Select upgrade">
+                  <button class="quick-up-tab active" type="button" data-quick-idx="0">Tap</button>
+                  <button class="quick-up-tab" type="button" data-quick-idx="1">Energy</button>
+                  <button class="quick-up-tab" type="button" data-quick-idx="2">Regen</button>
+                  <button class="quick-up-tab" type="button" data-quick-idx="3">Idle</button>
+                </div>
                 <div class="quick-up-head">
                   <div class="quick-up-title">
                     <strong id="quick-up-name">Tap Power</strong>
@@ -456,6 +513,10 @@
             <div class="rank-progress-track" role="progressbar" aria-label="Progress to next panda rank" aria-valuemin="0" aria-valuemax="100">
               <span class="rank-progress-fill" id="rank-progress-fill"></span>
             </div>
+            <div class="rank-progress-foot">
+              <span id="rank-progress-pct">0% complete</span>
+              <strong id="rank-progress-remaining">1,000 🎋 to next rank</strong>
+            </div>
           </section>
 
           <div class="evolution-track-grid" id="evolution-grid"></div>
@@ -479,6 +540,7 @@
             <div class="summary-copy">
               <p class="soft-label">TODAY'S QUESTS</p>
               <h2 id="mission-summary-text">Your next little win is waiting.</h2>
+              <p class="summary-next-reward" id="mission-next-reward">Tap to progress your daily quests.</p>
             </div>
             <button class="gold-pill-btn gold-pill-sm" id="claim-all-missions" type="button" hidden>Claim all</button>
             <div class="summary-progress">
@@ -677,6 +739,7 @@
               <path d="M16 14.5c-4.2 0-7.2 3.1-7.2 6.5 0 2.6 2 4.3 4.3 4.3 1.2 0 1.9-.5 2.9-.5s1.7.5 2.9.5c2.3 0 4.3-1.7 4.3-4.3 0-3.4-3-6.5-7.2-6.5Z" fill="currentColor"/>
             </svg>
           </span>
+          <span class="nav-center-label">Ranks</span>
         </button>
 
         <button class="nav-item" type="button" data-tab="friends">
@@ -763,6 +826,9 @@
         </div>
       </section>
     </div>
+
+    <!-- CELEBRATION & FEEDBACK TOAST LAYER -->
+    <div class="fx-toast-stack" id="fx-toast-stack" aria-live="polite"></div>
 
     <!-- OFFLINE WELCOME MODAL -->
     <div class="modal-backdrop" id="offline-modal" hidden>

@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.pandazen-admin]
 verify_jwt = false
+
+[functions.pandazen-bot]
+verify_jwt = false

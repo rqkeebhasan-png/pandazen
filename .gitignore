@@ -6,6 +6,7 @@ supabase/.temp/
 .env
 .env.*
 *.local
+scripts/.bot-backup-*.json
 
 # OS & editor files
 .DS_Store

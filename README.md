@@ -22,22 +22,23 @@ The browser never creates or optimistically changes Bamboo balances. It only ren
    supabase db push
    ```
 
-3. Configure the Telegram bot token and Admin Console password only as Supabase Edge Function secrets:
+3. Configure the Telegram bot token, webhook secret, and Admin Console password only as Supabase Edge Function secrets:
 
    ```sh
-   supabase secrets set TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN ADMIN_SECRET=YOUR_ADMIN_PASSWORD
+   supabase secrets set TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN TELEGRAM_WEBHOOK_SECRET=YOUR_WEBHOOK_SECRET ADMIN_SECRET=YOUR_ADMIN_PASSWORD
    ```
 
-   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to deployed Supabase Edge Functions by Supabase. Never copy the service-role key, bot token, or admin secret into this repository.
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to deployed Supabase Edge Functions by Supabase. Never copy the service-role key, bot token, webhook secret, or admin secret into this repository.
 
-4. Deploy both Edge Functions:
+4. Deploy all three Edge Functions:
 
    ```sh
    supabase functions deploy pandazen-api
    supabase functions deploy pandazen-admin
+   supabase functions deploy pandazen-bot
    ```
 
-   `supabase/config.toml` disables Supabase JWT verification for both functions because `pandazen-api` authenticates via Telegram's signed `initData` and `pandazen-admin` authenticates via `ADMIN_SECRET` + signed HMAC session tokens. Do not remove that verification in either `index.ts`.
+   `supabase/config.toml` disables Supabase JWT verification for these functions because `pandazen-api` authenticates via Telegram's signed `initData`, `pandazen-admin` authenticates via `ADMIN_SECRET` + signed HMAC session tokens, and `pandazen-bot` authenticates via `X-Telegram-Bot-Api-Secret-Token` (`TELEGRAM_WEBHOOK_SECRET`). Do not remove that verification in any `index.ts`.
 
 5. In `config.js`, set the Supabase project URL and **public anon key**. This key is intentionally public; RLS, function permissions, Telegram `initData` verification, and `ADMIN_SECRET` verification protect game data and admin actions.
 6. Publish the repository root with GitHub Pages (Settings → Pages). No server-side GitHub Pages features or framework build are required.
@@ -54,7 +55,7 @@ The `pandazen-admin` Edge Function verifies `ADMIN_SECRET` on login, issues shor
 For Telegram's bot-token HMAC validation, the Edge Function excludes `hash` from the data-check string and retains other fields, including `signature`, when present. `signature` is excluded only for Telegram's separate third-party Ed25519 validation scheme. Run all focused validator tests with:
 
 ```sh
-node --test "supabase/functions/pandazen-api/*.test.mjs" "supabase/functions/pandazen-admin/*.test.mjs"
+node --test "supabase/functions/pandazen-api/*.test.mjs" "supabase/functions/pandazen-admin/*.test.mjs" "supabase/functions/pandazen-bot/*.test.mjs" "scripts/*.test.mjs"
 ```
 
 All game state is stored in Supabase. The database function serializes each player's changes, checks energy and upgrade costs, caps offline passive earnings at three hours, and only allows each mission reward to be claimed once per day. Bamboo is an internal game score only: there are no tokens, withdrawals, or crypto functionality.
