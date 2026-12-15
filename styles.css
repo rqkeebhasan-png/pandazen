@@ -107,6 +107,12 @@ input {
 
 button {
   color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -164,8 +170,8 @@ h3 {
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(64px);
-  opacity: 0.35;
+  opacity: 0.24;
+  transform: translateZ(0);
 }
 
 .orb-moon {
@@ -562,7 +568,7 @@ h3 {
 /* VIEWS */
 .view {
   display: none;
-  animation: view-in 0.16s ease-out both;
+  animation: view-in 0.09s ease-out both;
 }
 
 .view.active {
@@ -572,7 +578,7 @@ h3 {
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;

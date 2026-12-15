@@ -65,6 +65,7 @@ const state = {
   tapInFlight: 0,
   tapFlushTimer: 0,
   tapAnimation: null,
+  stageRect: null,
   tapSmileTimer: 0,
   suppressNextClick: false,
   backendChain: Promise.resolve(),
@@ -381,12 +382,14 @@ function triggerNotificationHaptic(type = "success") {
   }
 }
 
-function pulseElement(el, className = "is-bumped", duration = 450) {
+function pulseElement(el, className = "is-bumped", duration = 300) {
   if (!el || reducedMotionQuery?.matches) return;
+  window.clearTimeout(el._pulseTimer);
   el.classList.remove(className);
-  void el.offsetWidth;
-  el.classList.add(className);
-  window.setTimeout(() => el.classList.remove(className), duration);
+  window.requestAnimationFrame(() => {
+    el.classList.add(className);
+    el._pulseTimer = window.setTimeout(() => el.classList.remove(className), duration);
+  });
 }
 
 function showCelebrationToast(title, subtitle = "", icon = "🎁", isMilestone = false) {
@@ -456,6 +459,7 @@ function showEmptyState(container, message) {
 function setTab(tab) {
   const els = dom();
   state.activeTab = tab;
+  state.stageRect = null;
   els.views.forEach((view) => view.classList.toggle("active", view.id === `${tab}-view`));
   els.navItems.forEach((button) => {
     const active = button.dataset.tab === tab;
@@ -1952,7 +1956,7 @@ function bumpTapFlow() {
 function spawnTapFeedback(clientX, clientY, amount) {
   if (!state.prefs.fx || reducedMotionQuery?.matches) return;
   const els = dom();
-  const rect = els.pandaStage.getBoundingClientRect();
+  const rect = state.stageRect || (state.stageRect = els.pandaStage.getBoundingClientRect());
   const x = Number.isFinite(clientX) && clientX > 0 ? clientX - rect.left : rect.width / 2;
   const y = Number.isFinite(clientY) && clientY > 0 ? clientY - rect.top : rect.height * 0.42;
 
@@ -1963,22 +1967,22 @@ function spawnTapFeedback(clientX, clientY, amount) {
   popup.style.top = `${y - 12}px`;
   popup.style.setProperty("--drift", `${Math.round(Math.random() * 34 - 17)}px`);
   els.floatingLayer.append(popup);
-  window.setTimeout(() => popup.remove(), 800);
+  window.setTimeout(() => popup.remove(), 780);
 
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
     const spark = document.createElement("span");
     spark.className = "tap-spark";
-    const angle = (Math.PI * 2 * i) / 4 + Math.random() * 0.8;
-    const dist = 28 + Math.random() * 26;
+    const angle = Math.PI * i + Math.random() * 1.4;
+    const dist = 28 + Math.random() * 24;
     spark.style.left = `${x}px`;
     spark.style.top = `${y}px`;
     spark.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
     spark.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
     els.floatingLayer.append(spark);
-    window.setTimeout(() => spark.remove(), 580);
+    window.setTimeout(() => spark.remove(), 560);
   }
 
-  while (els.floatingLayer.childElementCount > 28) {
+  while (els.floatingLayer.childElementCount > 18) {
     els.floatingLayer.firstElementChild?.remove();
   }
 }
@@ -2244,6 +2248,9 @@ async function initialize() {
   window.addEventListener("pagehide", () => {
     void flushTaps({ keepalive: true });
   });
+  window.addEventListener("resize", () => {
+    state.stageRect = null;
+  }, { passive: true });
 
   updateResetCountdown();
   window.setInterval(() => {
