@@ -21,11 +21,26 @@ const UPGRADE_ICONS = {
 };
 
 const RANKS = [
-  { stage: 0, name: "Baby Panda", min: 0, icon: "🌱", color: "#34d399", perk: "Fresh sprout aura" },
-  { stage: 1, name: "Bamboo Eater", min: 1_000, icon: "🎋", color: "#38bdf8", perk: "Jade scarf & bamboo snack" },
-  { stage: 2, name: "Kung Fu Panda", min: 10_000, icon: "🥋", color: "#f59e0b", perk: "Warrior belt & headband" },
-  { stage: 3, name: "Panda Master", min: 100_000, icon: "✨", color: "#a855f7", perk: "Mystic robe & rune halo" },
-  { stage: 4, name: "Panda King", min: 1_000_000, icon: "👑", color: "#fbbf24", perk: "Royal crown & golden scepter" },
+  { stage: 0, visualStage: 0, name: "Baby Panda", min: 0, icon: "🌱", color: "#34d399", perk: "Fresh sprout aura" },
+  { stage: 1, visualStage: 0, name: "Dewdrop Cub", min: 150, icon: "💧", color: "#34d399", perk: "Morning mist blessing" },
+  { stage: 2, visualStage: 0, name: "Sprout Seeker", min: 400, icon: "🌿", color: "#2dd4bf", perk: "Nimble bamboo paws" },
+  { stage: 3, visualStage: 0, name: "Grove Explorer", min: 700, icon: "🧭", color: "#2dd4bf", perk: "Lantern pathfinder" },
+  { stage: 4, visualStage: 1, name: "Bamboo Eater", min: 1_000, icon: "🎋", color: "#38bdf8", perk: "Jade scarf & bamboo snack" },
+  { stage: 5, visualStage: 1, name: "Jade Nibbler", min: 2_000, icon: "💚", color: "#38bdf8", perk: "Emerald grove charm" },
+  { stage: 6, visualStage: 1, name: "Dojo Initiate", min: 3_500, icon: "🏮", color: "#60a5fa", perk: "Moonlit shrine spark" },
+  { stage: 7, visualStage: 1, name: "Bamboo Acolyte", min: 6_000, icon: "🎐", color: "#60a5fa", perk: "Wind chime harmony" },
+  { stage: 8, visualStage: 2, name: "Kung Fu Panda", min: 10_000, icon: "🥋", color: "#f59e0b", perk: "Warrior belt & headband" },
+  { stage: 9, visualStage: 2, name: "Iron Paw", min: 16_000, icon: "🐾", color: "#f59e0b", perk: "Focused strike cadence" },
+  { stage: 10, visualStage: 2, name: "Shadow Striker", min: 25_000, icon: "🌙", color: "#fb923c", perk: "Crescent cloak flow" },
+  { stage: 11, visualStage: 2, name: "Moonlight Monk", min: 40_000, icon: "🕯️", color: "#fb923c", perk: "Serene dojo spirit" },
+  { stage: 12, visualStage: 3, name: "Zen Guardian", min: 65_000, icon: "🛡️", color: "#a855f7", perk: "Mystic barrier rune" },
+  { stage: 13, visualStage: 3, name: "Panda Master", min: 100_000, icon: "✨", color: "#a855f7", perk: "Mystic robe & rune halo" },
+  { stage: 14, visualStage: 3, name: "Astral Sensei", min: 160_000, icon: "🔮", color: "#c084fc", perk: "Starlight meditation" },
+  { stage: 15, visualStage: 3, name: "Grand Sensei", min: 250_000, icon: "⚡", color: "#c084fc", perk: "Thunder bamboo surge" },
+  { stage: 16, visualStage: 4, name: "Lotus Sovereign", min: 380_000, icon: "🪷", color: "#f472b6", perk: "Imperial lotus crest" },
+  { stage: 17, visualStage: 4, name: "Celestial Sage", min: 550_000, icon: "☄️", color: "#fb7185", perk: "Nebula crown radiance" },
+  { stage: 18, visualStage: 4, name: "Imperial Panda", min: 750_000, icon: "🏆", color: "#facc15", perk: "Golden sanctuary seal" },
+  { stage: 19, visualStage: 4, name: "Panda King", min: 1_000_000, icon: "👑", color: "#fbbf24", perk: "Royal crown & golden scepter" },
 ];
 
 const reducedMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -59,6 +74,7 @@ const state = {
   energySnapshot: null,
   balanceSnapshot: null,
   levelSnapshot: null,
+  rankStage: null,
   badgeSnapshot: null,
   unlockedMilestoneIds: null,
   justUnlockedMilestoneId: null,
@@ -612,18 +628,25 @@ function updateLevelUI() {
   if (state.levelSnapshot === snapKey) return;
   state.levelSnapshot = snapKey;
 
+  if (state.rankStage !== null && current.stage > state.rankStage) {
+    playSound("reward");
+    triggerNotificationHaptic("success");
+    showCelebrationToast(`Rank ${current.stage + 1} Reached: ${current.name}!`, current.perk, current.icon, true);
+  }
+  state.rankStage = current.stage;
+
   els.playerLevel.textContent = current.name;
   els.levelIcon.textContent = current.icon;
   els.hudLevelTag.textContent = `Lv. ${lvNum}`;
   els.hudXpFill.style.width = `${progress}%`;
-  els.pandaSvg.dataset.stage = String(current.stage);
-  els.modalRankTag.textContent = `${current.icon} ${current.name} · Lv. ${lvNum}`;
+  els.pandaSvg.dataset.stage = String(current.visualStage);
+  els.modalRankTag.textContent = `${current.icon} ${current.name} · Rank ${current.stage + 1}/${RANKS.length}`;
   els.profileHeroRank.textContent = `${current.icon} ${current.name}`;
-  els.profileHeroLv.textContent = `Lv. ${lvNum}`;
+  els.profileHeroLv.textContent = `Rank ${current.stage + 1}/${RANKS.length} · Lv. ${lvNum}`;
 
   const pctRounded = Math.round(progress);
   els.heroRankIcon.textContent = current.icon;
-  els.heroRankTitle.textContent = current.name;
+  els.heroRankTitle.textContent = `Rank ${current.stage + 1}/${RANKS.length} · ${current.name}`;
   els.heroRankPct.textContent = `${pctRounded}%`;
   els.heroRankFill.style.width = `${progress}%`;
 
@@ -631,17 +654,17 @@ function updateLevelUI() {
     const remaining = Math.max(0, next.min - bamboo);
     els.heroRankNext.textContent = `Next: ${next.icon} ${next.name}`;
     els.heroRankRemaining.textContent = `${formatNumber(remaining)} 🎋 away`;
-    els.rankProgressTitle.textContent = `${current.name} → ${next.name}`;
+    els.rankProgressTitle.textContent = `Rank ${current.stage + 1}: ${current.name} → ${next.name}`;
     els.rankProgressLabel.textContent = `${formatNumber(bamboo)} / ${formatNumber(next.min)} 🪙`;
     els.rankProgressPct.textContent = `${pctRounded}% complete`;
     els.rankProgressRemaining.textContent = `${formatNumber(remaining)} 🎋 to ${next.name}`;
   } else {
     els.heroRankNext.textContent = "Highest dojo rank";
     els.heroRankRemaining.textContent = "Max Rank 👑";
-    els.rankProgressTitle.textContent = `${current.name} (Max Evolution!)`;
+    els.rankProgressTitle.textContent = `Rank ${RANKS.length}: ${current.name} (Max Evolution!)`;
     els.rankProgressLabel.textContent = `${formatNumber(bamboo)} 🪙`;
     els.rankProgressPct.textContent = "100% complete";
-    els.rankProgressRemaining.textContent = "All ranks mastered 👑";
+    els.rankProgressRemaining.textContent = "All 20 ranks mastered 👑";
   }
   els.rankProgressFill.style.width = `${progress}%`;
 }
@@ -1061,12 +1084,12 @@ function renderEvolutionGrid(bamboo) {
     ring.style.setProperty("--evo-color", rank.color);
     const svg = templateSvg.cloneNode(true);
     svg.removeAttribute("id");
-    svg.dataset.stage = String(rank.stage);
+    svg.dataset.stage = String(rank.visualStage);
     ring.append(svg);
 
     const badge = document.createElement("span");
     badge.className = "evo-stage-badge";
-    badge.textContent = `${rank.icon} Stage ${rank.stage + 1}`;
+    badge.textContent = `${rank.icon} Rank ${rank.stage + 1} / ${RANKS.length}`;
 
     const title = document.createElement("h3");
     title.textContent = rank.name;
@@ -1523,9 +1546,9 @@ function createDefaultDemoState() {
       list: [{ name: "Mochi", level: "Bamboo Eater", reward: 100 }],
     },
     leaderboard: [
-      { rank: 1, name: "Master Bao", level: "Panda King", bamboo: 1_240_500, avatar_emoji: "🐼", is_you: false },
-      { rank: 2, name: "Luna Bamboo", level: "Panda Master", bamboo: 218_900, avatar_emoji: "🐼", is_you: false },
-      { rank: 3, name: "Kuro Dojo", level: "Kung Fu Panda", bamboo: 42_150, avatar_emoji: "🐼", is_you: false },
+      { rank: 1, name: "Master Bao", level: getLevelName(1_240_500), bamboo: 1_240_500, avatar_emoji: "🐼", is_you: false },
+      { rank: 2, name: "Luna Bamboo", level: getLevelName(218_900), bamboo: 218_900, avatar_emoji: "🐼", is_you: false },
+      { rank: 3, name: "Kuro Dojo", level: getLevelName(42_150), bamboo: 42_150, avatar_emoji: "🐼", is_you: false },
       { rank: 4, name: "Zen Demo Panda", level: getLevelName(bamboo), bamboo, avatar_emoji: "🐼", is_you: true },
     ],
   };
@@ -2146,6 +2169,7 @@ async function initialize() {
     state.tapQueue = 0;
     state.unlockedMilestoneIds = null;
     state.justUnlockedMilestoneId = null;
+    state.rankStage = null;
     state.lastUpgradedKey = null;
     enableDemoMode();
     closeModal(els.profileModal);

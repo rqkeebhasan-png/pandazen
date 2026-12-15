@@ -60,4 +60,4 @@ node --test "supabase/functions/pandazen-api/*.test.mjs" "supabase/functions/pan
 
 All game state is stored in Supabase. The database function serializes each player's changes, checks energy and upgrade costs, caps offline passive earnings at three hours, and only allows each mission reward to be claimed once per day. Bamboo is an internal game score only: there are no tokens, withdrawals, or crypto functionality.
 
-Levels are `Baby Panda`, `Bamboo Eater`, `Kung Fu Panda`, `Panda Master`, and `Panda King`. Upgrade keys are `tap_power`, `max_energy`, `energy_regen`, and `passive_income`.
+There are 20 evolution ranks from `Baby Panda` (0) and `Dewdrop Cub` (150) up to `Imperial Panda` (750,000) and `Panda King` (1,000,000), spanning 5 visual panda gear tiers. Upgrade keys are `tap_power`, `max_energy`, `energy_regen`, and `passive_income`.

@@ -1954,8 +1954,8 @@ h3 {
 
 .evolution-track-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(162px, 1fr));
+  gap: 11px;
 }
 
 .evo-card {

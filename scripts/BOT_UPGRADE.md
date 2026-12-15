@@ -8,7 +8,7 @@ Defined in `scripts/bot-config.json`:
 
 - **Name (`setMyName`)**: `Pandazen`
 - **Short Description (`setMyShortDescription`)**: Concise moonlit dojo profile tagline
-- **Description (`setMyDescription`)**: Structured overview of tapping, 5 evolution ranks, 4 upgrades, daily streaks, missions, and leaderboard
+- **Description (`setMyDescription`)**: Structured overview of tapping, 20 evolution ranks, 4 upgrades, daily streaks, missions, and leaderboard
 - **Command Menu (`setMyCommands`)**: `/start`, `/play`, `/daily`, `/missions`, `/invite`, `/leaderboard`, `/help`
 - **Menu Button (`setChatMenuButton`)**: `Play Pandazen` (`web_app` button opening the Mini App)
 - **Profile Photo (`setMyProfilePhoto`)**: `assets/bot/pandazen-avatar.jpg`

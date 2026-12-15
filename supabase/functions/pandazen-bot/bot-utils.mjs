@@ -5,9 +5,24 @@ const DEFAULT_BOT_USERNAME = "PandazenBot";
 
 const RANK_ICONS = {
   "Baby Panda": "🌱",
+  "Dewdrop Cub": "💧",
+  "Sprout Seeker": "🌿",
+  "Grove Explorer": "🧭",
   "Bamboo Eater": "🎋",
+  "Jade Nibbler": "💚",
+  "Dojo Initiate": "🏮",
+  "Bamboo Acolyte": "🎐",
   "Kung Fu Panda": "🥋",
+  "Iron Paw": "🐾",
+  "Shadow Striker": "🌙",
+  "Moonlight Monk": "🕯️",
+  "Zen Guardian": "🛡️",
   "Panda Master": "✨",
+  "Astral Sensei": "🔮",
+  "Grand Sensei": "⚡",
+  "Lotus Sovereign": "🪷",
+  "Celestial Sage": "☄️",
+  "Imperial Panda": "🏆",
   "Panda King": "👑",
 };
 
@@ -357,7 +372,7 @@ export function formatCommandReply(command, gameState, options = {}) {
       `• <b>Tap &amp; Energy:</b> Tap the moonlit panda to harvest Bamboo. Energy regenerates automatically.`,
       `• <b>Passive Groove:</b> Earn Bamboo while offline (capped at 3 hours between visits).`,
       `• <b>4 Dojo Upgrades:</b> Gentle Paw (+tap), Room to Roam (+max energy), Zen Recharge (+regen), Bamboo Breeze (+passive/hr).`,
-      `• <b>5 Ranks:</b> 🌱 Baby Panda → 🎋 Bamboo Eater → 🥋 Kung Fu Panda → ✨ Panda Master → 👑 Panda King.`,
+      `• <b>20 Ranks:</b> 🌱 Baby Panda → 🎋 Bamboo Eater → 🥋 Kung Fu Panda → ✨ Panda Master → 👑 Panda King.`,
       ``,
       `<b>Commands:</b>`,
       `/start — Welcome &amp; live dojo stats`,

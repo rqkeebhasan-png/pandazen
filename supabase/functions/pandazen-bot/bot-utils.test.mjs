@@ -149,6 +149,12 @@ test("formatCommandReply escapes HTML and formats all 7 commands", () => {
 
   const helpReply = formatCommandReply("help", SAMPLE_STATE);
   assert.ok(helpReply.text.includes("/leaderboard"));
+  assert.ok(helpReply.text.includes("20 Ranks:"));
+
+  const sageReply = formatCommandReply("play", {
+    player: { ...SAMPLE_STATE.player, level: "Astral Sensei" },
+  });
+  assert.ok(sageReply.text.includes("🔮 Astral Sensei"));
 
   const playReply = formatCommandReply("play", SAMPLE_STATE);
   assert.ok(playReply.text.includes("840 / 1,250"));
