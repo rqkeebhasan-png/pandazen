@@ -44,8 +44,14 @@ async function getDataCheckKey(botToken) {
   }
 }
 
+const HEX_TABLE = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+
 function toHex(bytes) {
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += HEX_TABLE[bytes[i]];
+  }
+  return out;
 }
 
 function constantTimeEqual(left, right) {

@@ -1,4 +1,3 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   AdminError,
   issueAdminToken,
@@ -15,26 +14,32 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
 };
 
-let cachedUrl = "";
-let cachedKey = "";
-let cachedClient: ReturnType<typeof createClient> | null = null;
-
-function getSupabaseClient(supabaseUrl: string, serviceRoleKey: string) {
-  if (!cachedClient || cachedUrl !== supabaseUrl || cachedKey !== serviceRoleKey) {
-    cachedClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    cachedUrl = supabaseUrl;
-    cachedKey = serviceRoleKey;
-  }
-  return cachedClient;
-}
-
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+async function callAdminRpc(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  args: Record<string, unknown>,
+) {
+  const response = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/pandazen_admin_action`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    },
+    body: JSON.stringify(args),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    return { data: null, error: body || { message: response.statusText } };
+  }
+  return { data: body, error: null };
 }
 
 Deno.serve(async (request: Request) => {
@@ -67,8 +72,7 @@ Deno.serve(async (request: Request) => {
 
     await verifyAdminToken(token, adminSecret);
 
-    const supabase = getSupabaseClient(supabaseUrl, serviceRoleKey);
-    const { data, error } = await supabase.rpc("pandazen_admin_action", {
+    const { data, error } = await callAdminRpc(supabaseUrl, serviceRoleKey, {
       p_action: action,
       p_payload: payload,
     });

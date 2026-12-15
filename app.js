@@ -1,5 +1,6 @@
 const config = window.PANDAZEN_CONFIG || {};
 const MAX_TAP_BATCH_SIZE = 50;
+const TAP_FLUSH_DEBOUNCE_MS = 180;
 const AUTO_SYNC_INTERVAL_MS = 15_000;
 const CACHE_PREFIX = "pandazen:cache:v2:";
 const PREFS_KEY = "pandazen:prefs:v1";
@@ -62,6 +63,7 @@ const state = {
   shownOfflineModal: false,
   tapQueue: 0,
   tapInFlight: 0,
+  tapFlushTimer: 0,
   tapAnimation: null,
   tapSmileTimer: 0,
   suppressNextClick: false,
@@ -88,12 +90,14 @@ const state = {
   },
   renderKeys: {
     missions: null,
+    missionsSummary: null,
     milestones: null,
     upgrades: null,
     evolution: null,
     friends: null,
     leaderboard: null,
     daily: null,
+    quickUpgrade: null,
   },
 };
 
@@ -463,15 +467,20 @@ function setTab(tab) {
 
   els.mainContent.focus({ preventScroll: true });
   if (window.scrollY > 0) window.scrollTo(0, 0);
-  if (state.game && (state.tapQueue > 0 || state.tapInFlight > 0)) {
+  if (state.game) {
     renderCurrentGame();
   }
-  if (!state.demoMode && (tab === "leaderboard" || tab === "friends") && state.socialDirty && state.endpointUrl && !state.loading) {
+  if (!state.demoMode && (tab === "leaderboard" || tab === "friends" || tab === "profile") && state.socialDirty && state.endpointUrl && !state.loading) {
     void loadGame({ silent: true });
   }
 }
 
 function openModal(modalEl) {
+  if (modalEl === dom().dailyModal && state.game?.player) {
+    modalEl.hidden = false;
+    renderDailyCalendar(state.game.player);
+    return;
+  }
   modalEl.hidden = false;
 }
 
@@ -1052,8 +1061,12 @@ function renderQuickUpgrade() {
   const upgrades = getOptimisticUpgrades(game.upgrades, getOptimisticBamboo());
   const idx = ((state.quickUpgradeIndex % upgrades.length) + upgrades.length) % upgrades.length;
   const up = upgrades[idx];
-  const nextLv = Number(up.level) + 1;
+  const pending = state.pendingActions.has(`upgrade:${up.key}`);
+  const snapKey = `${idx}|${up.key}|${up.level}|${up.cost}|${up.affordable}|${pending}`;
+  if (state.renderKeys.quickUpgrade === snapKey) return;
+  state.renderKeys.quickUpgrade = snapKey;
 
+  const nextLv = Number(up.level) + 1;
   els.quickUpTabs.forEach((tab, tabIdx) => {
     tab.classList.toggle("active", tabIdx === idx);
   });
@@ -1061,7 +1074,7 @@ function renderQuickUpgrade() {
   els.quickUpLevels.innerHTML = `Lv. ${formatNumber(up.level)} <span aria-hidden="true">→</span> <strong>Lv. ${formatNumber(nextLv)}</strong>`;
   els.quickUpEffect.textContent = up.effect_label;
   els.quickUpCost.textContent = formatNumber(up.cost);
-  els.quickUpBtn.disabled = !up.affordable || state.pendingActions.has(`upgrade:${up.key}`);
+  els.quickUpBtn.disabled = !up.affordable || pending;
   els.quickUpBtn.dataset.upgradeKey = up.key;
 }
 
@@ -1314,24 +1327,18 @@ function renderCurrentGame() {
     ? `Claim +${formatNumber(player.daily_reward.amount)} 🪙`
     : "Come back tomorrow";
   els.dailyButton.disabled = !dailyAvail || state.pendingActions.has("daily");
-  renderDailyCalendar(player);
+  if (!els.dailyModal.hidden) {
+    renderDailyCalendar(player);
+  }
 
   const pendingKeys = [...state.pendingActions];
   const missions = getOptimisticMissions(game.missions || [], pendingTaps);
   const visitedKey = [...state.visitedLinks].sort().join(",");
   const missionsKey = `${JSON.stringify(missions)}|${visitedKey}|${pendingKeys.filter((k) => k.startsWith("mission:")).join(",")}`;
-  if (missionsKey !== state.renderKeys.missions) {
-    state.renderKeys.missions = missionsKey;
-    const dailyMissions = missions.filter((m) => m.task_type !== "link");
-    const linkMissions = missions.filter((m) => m.task_type === "link");
-
-    if (dailyMissions.length) els.missionList.replaceChildren(...dailyMissions.map(createMissionCard));
-    else showEmptyState(els.missionList, "No daily missions are available right now.");
-
-    els.linkTasksSection.hidden = linkMissions.length === 0;
-    if (linkMissions.length) els.linkTaskList.replaceChildren(...linkMissions.map(createMissionCard));
-    else els.linkTaskList.replaceChildren();
-
+  const isMissionsTab = state.activeTab === "missions";
+  const missionsDomKey = isMissionsTab ? `${missionsKey}|dom` : null;
+  if (missionsKey !== state.renderKeys.missionsSummary) {
+    state.renderKeys.missionsSummary = missionsKey;
     const readyMissions = missions.filter((m) => !m.claimed && (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed));
     const doneMissions = missions.filter((m) => m.claimed || (m.task_type === "link" ? state.visitedLinks.has(m.id) : m.completed)).length;
     els.missionCount.textContent = `${doneMissions} / ${missions.length}`;
@@ -1357,6 +1364,18 @@ function renderCurrentGame() {
     } else {
       els.missionNextReward.textContent = "All daily & social rewards collected! 🌟";
     }
+  }
+  if (isMissionsTab && missionsDomKey !== state.renderKeys.missions) {
+    state.renderKeys.missions = missionsDomKey;
+    const dailyMissions = missions.filter((m) => m.task_type !== "link");
+    const linkMissions = missions.filter((m) => m.task_type === "link");
+
+    if (dailyMissions.length) els.missionList.replaceChildren(...dailyMissions.map(createMissionCard));
+    else showEmptyState(els.missionList, "No daily missions are available right now.");
+
+    els.linkTasksSection.hidden = linkMissions.length === 0;
+    if (linkMissions.length) els.linkTaskList.replaceChildren(...linkMissions.map(createMissionCard));
+    else els.linkTaskList.replaceChildren();
   }
   updateMissionBadgeUI();
 
@@ -1397,58 +1416,67 @@ function renderCurrentGame() {
       }
     }
   }
-  const milestoneKey = `${JSON.stringify(milestones)}|${state.justUnlockedMilestoneId || ""}`;
-  if (milestoneKey !== state.renderKeys.milestones) {
-    state.renderKeys.milestones = milestoneKey;
-    const unlockedCount = milestones.filter((m) => m.unlocked).length;
-    els.milestoneCount.textContent = `${unlockedCount} / ${milestones.length} UNLOCKED`;
-    els.milestoneList.replaceChildren(...milestones.map((m) => {
-      const card = document.createElement("article");
-      const justUnlocked = state.justUnlockedMilestoneId === m.id;
-      card.className = `milestone-card${m.unlocked ? " is-unlocked" : ""}${justUnlocked ? " is-just-unlocked" : ""}`;
-      card.innerHTML = `<span class="milestone-icon" aria-hidden="true">${m.icon}</span><div class="milestone-copy"><strong>${m.title}</strong><small>${m.unlocked ? "Unlocked ✓" : m.desc}</small></div>`;
-      return card;
-    }));
+  if (isMissionsTab) {
+    const milestoneKey = `${JSON.stringify(milestones)}|${state.justUnlockedMilestoneId || ""}`;
+    if (milestoneKey !== state.renderKeys.milestones) {
+      state.renderKeys.milestones = milestoneKey;
+      const unlockedCount = milestones.filter((m) => m.unlocked).length;
+      els.milestoneCount.textContent = `${unlockedCount} / ${milestones.length} UNLOCKED`;
+      els.milestoneList.replaceChildren(...milestones.map((m) => {
+        const card = document.createElement("article");
+        const justUnlocked = state.justUnlockedMilestoneId === m.id;
+        card.className = `milestone-card${m.unlocked ? " is-unlocked" : ""}${justUnlocked ? " is-just-unlocked" : ""}`;
+        card.innerHTML = `<span class="milestone-icon" aria-hidden="true">${m.icon}</span><div class="milestone-copy"><strong>${m.title}</strong><small>${m.unlocked ? "Unlocked ✓" : m.desc}</small></div>`;
+        return card;
+      }));
+    }
   }
 
   const upgrades = getOptimisticUpgrades(game.upgrades || [], optimisticBamboo);
   const affordableCount = upgrades.filter((u) => u.affordable).length;
   els.shopAffordableCount.textContent = `${affordableCount} affordable`;
   els.upgradeBadge.hidden = affordableCount === 0;
-  const upgradesKey = `${JSON.stringify(upgrades)}|${optimisticBamboo}|${pendingKeys.filter((k) => k.startsWith("upgrade:")).join(",")}`;
-  if (upgradesKey !== state.renderKeys.upgrades) {
-    state.renderKeys.upgrades = upgradesKey;
-    if (upgrades.length) {
-      els.upgradeList.replaceChildren(...upgrades.map((u) => createUpgradeCard(u, optimisticBamboo)));
-    } else {
-      showEmptyState(els.upgradeList, "No upgrades are available right now.");
+  if (state.activeTab === "upgrade") {
+    const upgradesKey = `${JSON.stringify(upgrades)}|${optimisticBamboo}|${pendingKeys.filter((k) => k.startsWith("upgrade:")).join(",")}`;
+    if (upgradesKey !== state.renderKeys.upgrades) {
+      state.renderKeys.upgrades = upgradesKey;
+      if (upgrades.length) {
+        els.upgradeList.replaceChildren(...upgrades.map((u) => createUpgradeCard(u, optimisticBamboo)));
+      } else {
+        showEmptyState(els.upgradeList, "No upgrades are available right now.");
+      }
     }
   }
   renderQuickUpgrade();
-  renderEvolutionGrid(optimisticBamboo);
-
-  els.inviteLink.textContent = player.referral_link || "Your invite link will appear here.";
-  els.copyInvite.disabled = !player.referral_link;
-  els.shareInvite.disabled = !player.referral_link;
+  if (state.activeTab === "evolution") {
+    renderEvolutionGrid(optimisticBamboo);
+  }
 
   const friendCount = Number(game.friends.count) || 0;
-  const friendsList = Array.isArray(game.friends.list) ? game.friends.list : [];
-  els.friendCount.textContent = formatNumber(friendCount);
   els.profFriends.textContent = formatNumber(friendCount);
-  els.friendBonus.textContent = `${formatNumber(game.friends.bamboo_earned)} 🪙`;
-  const friendsKey = `${friendCount}|${JSON.stringify(friendsList)}`;
-  if (friendsKey !== state.renderKeys.friends) {
-    state.renderKeys.friends = friendsKey;
-    els.friendsListCard.hidden = friendsList.length === 0;
-    els.friendsEmpty.hidden = friendCount > 0 || friendsList.length > 0;
-    if (friendsList.length) {
-      els.friendsList.replaceChildren(...friendsList.map(createFriendRow));
-    } else {
-      els.friendsList.replaceChildren();
+  if (state.activeTab === "friends") {
+    els.inviteLink.textContent = player.referral_link || "Your invite link will appear here.";
+    els.copyInvite.disabled = !player.referral_link;
+    els.shareInvite.disabled = !player.referral_link;
+    const friendsList = Array.isArray(game.friends.list) ? game.friends.list : [];
+    els.friendCount.textContent = formatNumber(friendCount);
+    els.friendBonus.textContent = `${formatNumber(game.friends.bamboo_earned)} 🪙`;
+    const friendsKey = `${friendCount}|${JSON.stringify(friendsList)}`;
+    if (friendsKey !== state.renderKeys.friends) {
+      state.renderKeys.friends = friendsKey;
+      els.friendsListCard.hidden = friendsList.length === 0;
+      els.friendsEmpty.hidden = friendCount > 0 || friendsList.length > 0;
+      if (friendsList.length) {
+        els.friendsList.replaceChildren(...friendsList.map(createFriendRow));
+      } else {
+        els.friendsList.replaceChildren();
+      }
     }
   }
 
-  renderLeaderboard(game.leaderboard || []);
+  if (state.activeTab === "leaderboard") {
+    renderLeaderboard(game.leaderboard || []);
+  }
 }
 
 /* CACHE & DEMO MODE */
@@ -1714,7 +1742,8 @@ async function loadGame({ silent = false } = {}) {
   }
   try {
     await flushTaps();
-    const data = await enqueueBackend(() => callBackend("get_game_state"));
+    const includeSocial = state.activeTab === "friends" || state.activeTab === "leaderboard" || state.activeTab === "profile";
+    const data = await enqueueBackend(() => callBackend("get_game_state", { include_social: includeSocial }));
     validateGame(data);
     state.lastSyncAt = Date.now();
     applyOfflineSnapshot(data, true);
@@ -1742,6 +1771,10 @@ async function loadGame({ silent = false } = {}) {
 }
 
 function flushTaps({ keepalive = false } = {}) {
+  if (state.tapFlushTimer) {
+    window.clearTimeout(state.tapFlushTimer);
+    state.tapFlushTimer = 0;
+  }
   if ((!state.endpointUrl && !state.demoMode) || state.tapQueue <= 0) return Promise.resolve();
 
   const batchCount = Math.min(MAX_TAP_BATCH_SIZE, state.tapQueue);
@@ -1797,7 +1830,8 @@ async function runAction(
 
   try {
     await flushTaps();
-    const data = await enqueueBackend(() => callBackend(rpcName, args));
+    const includeSocial = state.activeTab === "friends" || state.activeTab === "leaderboard" || state.activeTab === "profile";
+    const data = await enqueueBackend(() => callBackend(rpcName, { include_social: includeSocial, ...args }));
     validateGame(data);
     state.pendingOps = state.pendingOps.filter((item) => item.id !== op.id);
     if (lockKey) state.pendingActions.delete(actionKey);
@@ -1983,11 +2017,16 @@ function tapPanda(clientX, clientY) {
   updateTapUI();
 
   if (
-    state.tapInFlight === 0
-    || state.tapQueue >= MAX_TAP_BATCH_SIZE
+    state.tapQueue >= MAX_TAP_BATCH_SIZE
     || getAvailableEnergy() < state.game.player.tap_power
   ) {
     void flushTaps();
+  } else {
+    window.clearTimeout(state.tapFlushTimer);
+    state.tapFlushTimer = window.setTimeout(() => {
+      state.tapFlushTimer = 0;
+      void flushTaps();
+    }, TAP_FLUSH_DEBOUNCE_MS);
   }
 }
 
@@ -2167,6 +2206,8 @@ async function initialize() {
     state.visitedLinks.clear();
     state.pendingOps = [];
     state.tapQueue = 0;
+    window.clearTimeout(state.tapFlushTimer);
+    state.tapFlushTimer = 0;
     state.unlockedMilestoneIds = null;
     state.justUnlockedMilestoneId = null;
     state.rankStage = null;
@@ -2210,7 +2251,7 @@ async function initialize() {
       updateEnergyUI();
     }
     updateResetCountdown();
-  }, 500);
+  }, 1000);
 
   if (!telegram?.initData) {
     enableDemoMode();

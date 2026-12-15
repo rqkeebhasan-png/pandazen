@@ -1,4 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   extractUpdateContext,
   formatCommandReply,
@@ -9,26 +8,32 @@ const DEFAULT_MINI_APP_URL = "https://rqkeebhasan-png.github.io/pandazen/";
 const DEFAULT_BOT_USERNAME = "PandazenBot";
 const STATEFUL_COMMANDS = new Set(["start", "play", "daily", "missions", "invite", "leaderboard"]);
 
-let cachedUrl = "";
-let cachedKey = "";
-let cachedClient: ReturnType<typeof createClient> | null = null;
-
-function getSupabaseClient(supabaseUrl: string, serviceRoleKey: string) {
-  if (!cachedClient || cachedUrl !== supabaseUrl || cachedKey !== serviceRoleKey) {
-    cachedClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    cachedUrl = supabaseUrl;
-    cachedKey = serviceRoleKey;
-  }
-  return cachedClient;
-}
-
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+async function callPandazenRpc(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  args: Record<string, unknown>,
+) {
+  const response = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/pandazen_action`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    },
+    body: JSON.stringify(args),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    return { data: null, error: body || { message: response.statusText } };
+  }
+  return { data: body, error: null };
 }
 
 async function callTelegram(botToken: string, method: string, body: Record<string, unknown>) {
@@ -81,17 +86,16 @@ Deno.serve(async (request: Request) => {
   const botUsername = Deno.env.get("TELEGRAM_BOT_USERNAME") || DEFAULT_BOT_USERNAME;
 
   try {
-    if (ctx.kind === "callback" && ctx.callbackQueryId) {
-      await callTelegram(botToken, "answerCallbackQuery", {
-        callback_query_id: ctx.callbackQueryId,
-      }).catch((err) => console.error("answerCallbackQuery failed:", err instanceof Error ? err.message : err));
-    }
+    const callbackPromise = ctx.kind === "callback" && ctx.callbackQueryId
+      ? callTelegram(botToken, "answerCallbackQuery", {
+          callback_query_id: ctx.callbackQueryId,
+        }).catch((err) => console.error("answerCallbackQuery failed:", err instanceof Error ? err.message : err))
+      : null;
 
     let gameState: Record<string, unknown> | null = null;
     if (STATEFUL_COMMANDS.has(ctx.command)) {
       const includeSocial = ctx.command === "invite" || ctx.command === "leaderboard";
-      const supabase = getSupabaseClient(supabaseUrl, serviceRoleKey);
-      const { data, error } = await supabase.rpc("pandazen_action", {
+      const { data, error } = await callPandazenRpc(supabaseUrl, serviceRoleKey, {
         p_telegram_id: ctx.user.id,
         p_first_name: typeof ctx.user.first_name === "string" ? ctx.user.first_name : "Panda friend",
         p_username: typeof ctx.user.username === "string" ? ctx.user.username : null,
@@ -102,6 +106,7 @@ Deno.serve(async (request: Request) => {
       });
       if (error) {
         console.error("pandazen-bot RPC failed:", error);
+        if (callbackPromise) await callbackPromise;
         await callTelegram(botToken, "sendMessage", {
           chat_id: ctx.chatId,
           text: "🐼 Sorry, the dojo server is taking a quick nap. Please try again in a moment!",
@@ -118,13 +123,15 @@ Deno.serve(async (request: Request) => {
       referralApplied: Boolean(ctx.startParam),
     });
 
-    await callTelegram(botToken, "sendMessage", {
+    const sendPromise = callTelegram(botToken, "sendMessage", {
       chat_id: ctx.chatId,
       text: reply.text,
       parse_mode: "HTML",
       disable_web_page_preview: true,
       reply_markup: reply.reply_markup,
     });
+    if (callbackPromise) await Promise.all([callbackPromise, sendPromise]);
+    else await sendPromise;
   } catch (err) {
     console.error("pandazen-bot handler error:", err instanceof Error ? err.message : String(err));
   }
